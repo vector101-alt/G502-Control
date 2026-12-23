@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=G502 Control
+Comment=Профили, макросы и настройки Logitech G502 X LIGHTSPEED
+Exec=/usr/bin/g502-control
+Icon=input-mouse
+Terminal=false
+Categories=Utility;Settings;

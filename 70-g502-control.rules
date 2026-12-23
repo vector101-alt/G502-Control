@@ -1,0 +1,5 @@
+# Logitech G502 X LIGHTSPEED, HID++ interface of the paired mouse.
+SUBSYSTEM=="hidraw", KERNELS=="0003:046D:409F.*", TAG+="uaccess"
+# Match HID and USB parents separately. Only interface 02 carries HID++.
+SUBSYSTEM=="hidraw", KERNELS=="0003:046D:C098.*", ENV{.G502_USB}="1"
+SUBSYSTEM=="hidraw", ENV{.G502_USB}=="1", ATTRS{bInterfaceNumber}=="02", TAG+="uaccess"

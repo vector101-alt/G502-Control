@@ -1,0 +1,36 @@
+pkgname=g502-control
+pkgver=1.0.0
+pkgrel=1
+license=('GPL-3.0-only')
+pkgdesc='Logitech G502 X LIGHTSPEED macros, sensor control and per-window profiles for KDE Plasma'
+arch=('x86_64')
+depends=('python>=3.11' 'python-pyqt6' 'python-evdev' 'python-dbus' 'qt6-svg' 'systemd' 'acl' 'polkit')
+optdepends=('kwin: Automatic application profiles and pointer speed synchronization'
+            'kdeconnect: Provides uinput permissions for the active desktop user'
+            'steam-devices: Alternative uinput permission rules')
+checkdepends=('desktop-file-utils')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('@SHA256@')
+
+check() {
+    cd "$srcdir/$pkgname-$pkgver"
+    desktop-file-validate g502-control.desktop
+    udevadm verify 70-g502-control.rules 71-g502-control-input.rules
+    XDG_CONFIG_HOME="$srcdir/config" QT_QPA_PLATFORM=offscreen python -B -m unittest
+}
+
+package() {
+    cd "$srcdir/$pkgname-$pkgver"
+    local app="$pkgdir/usr/lib/$pkgname"
+    install -Dm755 g502-control "$pkgdir/usr/bin/$pkgname"
+    install -Dm644 g502-control.desktop "$pkgdir/usr/share/applications/$pkgname.desktop"
+    install -Dm644 mouse.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/$pkgname.svg"
+    install -Dm644 -t "$pkgdir/usr/lib/udev/rules.d" *.rules
+    install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname" README.md
+    install -Dm644 -t "$app" *.js mouse.svg g502-control.desktop
+    local file
+    for file in *.py; do
+        [[ $file == test_* ]] && continue
+        install -m644 "$file" "$app/"
+    done
+}

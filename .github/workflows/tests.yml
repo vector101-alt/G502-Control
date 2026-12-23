@@ -1,0 +1,15 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  unittest:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pyqt6 python3-pyqt6.qtsvg python3-evdev python3-dbus desktop-file-utils
+      - run: |
+          desktop-file-validate packaging/g502-control.desktop
+          XDG_CONFIG_HOME="$(mktemp -d)" QT_QPA_PLATFORM=offscreen /usr/bin/python3 -B -m unittest
