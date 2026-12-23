@@ -182,3 +182,91 @@ class Editing(unittest.TestCase):
             QTest.keyClick(r,Qt.Key.Key_B)
         self.assertEqual(r.steps,[[[30],40,120],[[48],50,25]])
         r.close()
+
+    def test_profile_application_scope(self):
+        from unittest.mock import patch
+        from profiles import ProfileDialog, BASE
+        from PyQt6.QtWidgets import QPushButton
+        QSettings('G502Control', 'Mouse').clear()
+        w = Panel()
+        self.addCleanup(w.close)
+        with patch.object(w.focus, 'load') as load:
+            dlg = ProfileDialog(w, False)
+            dlg.name.setText('Игра')
+            controls = [dlg.apps, dlg.rules, *dlg.app_controls.findChildren(QPushButton)]
+            self.assertFalse(dlg.app_only.isChecked())
+            self.assertFalse(any(c.isEnabled() for c in controls))
+            load.assert_not_called()
+            dlg.app_only.click()
+            load.assert_called_once_with('windows')
+            self.assertTrue(all(c.isEnabled() for c in controls))
+            dlg.rules.setText(' , ')
+            dlg.submit()
+            self.assertTrue(dlg.error.text())
+            self.assertNotIn('Игра', w.profiles.data)
+            w.focus.windows.emit(['Game.exe'])
+            dlg.add()
+            dlg.submit()
+            w.pick(w.profiles.selected)
+            self.assertTrue(w.auto.isChecked())
+            self.assertFalse(w.auto.isEnabled())
+            self.assertEqual(w.profiles.match('game.exe'), 'Игра')
+            self.assertEqual(w.profiles.match('browser'), BASE)
+            edit = ProfileDialog(w, True)
+            self.assertTrue(edit.app_only.isChecked())
+            self.assertEqual(edit.rules.text(), 'game.exe')
+            w.profiles.update('Другая игра', 'game2.exe')
+            w.pick('Игра')
+            edit.app_only.click()
+            self.assertFalse(edit.rules.isEnabled())
+            edit.submit()
+            w.pick(w.profiles.selected)
+            self.assertEqual(w.profiles.data['Игра']['apps'], [])
+            self.assertFalse(w.auto.isChecked())
+            self.assertEqual(list(w.profiles.active(w.auto.isChecked())), ['Игра'])
+            w.pick('Другая игра')
+            self.assertTrue(w.auto.isChecked())
+            w.pick('Игра')
+            self.assertFalse(w.auto.isChecked())
+            self.assertFalse(ProfileDialog(w, True).app_only.isChecked())
+
+    def test_memory_dialog(self):
+        from unittest.mock import patch, Mock
+        from contextlib import nullcontext
+        from mouse_memory import MemoryDialog, SLOTS, DIRECTORY, enabled_slots
+        from test_mouse_memory import FakeMouse
+        from sensor import Limits, decode
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            p = FakeMouse(Path(folder))
+            device = Mock(limits=Limits(100,25600,50,(1,2,4,8)))
+            device.live.return_value = (1600, 1)
+            with patch('mouse_memory.profile', return_value=nullcontext(p)), \
+                 patch('mouse_memory.DeviceSensor', return_value=device):
+                dlg = MemoryDialog(None)
+                check, radio, boxes, default, shift = dlg.rows[SLOTS[4]]
+                self.assertFalse(radio.isEnabled())
+                check.click()
+                self.assertTrue(radio.isEnabled())
+                self.assertTrue(boxes[2].isHidden())
+                main, aim = dlg.simple[SLOTS[4]]
+                self.assertEqual((main.value(), aim.value()), (1600, 800))
+                main.setValue(1700)
+                dlg.advanced.click()
+                self.assertFalse(boxes[2].isHidden())
+                self.assertEqual(boxes[2].value(), 1700)
+                boxes[2].setValue(1750)
+                default.setCurrentIndex(2)
+                self.assertIn('1750', default.currentText())
+                dlg.advanced.click()
+                self.assertTrue(boxes[2].isHidden())
+                self.assertEqual(main.value(), 1750)
+                self.assertFalse(p.writes)
+                dlg.apply()
+                self.assertIn(SLOTS[4], enabled_slots(p.read(DIRECTORY)))
+                self.assertEqual(decode(p.read(SLOTS[4]),0).levels[2], 1750)
+                self.assertTrue(dlg.save.isEnabled())
+                dlg.observe(SLOTS[1], 1)
+                self.assertIn('№2', dlg.current.text())
+                self.assertFalse(dlg.save.isEnabled())
+                dlg.close()

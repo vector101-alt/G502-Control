@@ -67,14 +67,14 @@ class Session(QObject):
         self.timer.timeout.connect(self.check)
         self.server = QLocalServer(self)
 
-    def start(self,tray=False,resume=False):
+    def start(self, tray=False):
         QLocalServer.removeServer(socket_path())
         self.server.listen(socket_path())
         self.server.newConnection.connect(self.activate)
         bus = QDBusConnection.systemBus()
         self.sleep_signal = bus.connect('org.freedesktop.login1','/org/freedesktop/login1',
                 'org.freedesktop.login1.Manager','PrepareForSleep',self.sleep)
-        self.wanted = resume or (tray and self.window.settings.value('resumeMacros',False,bool))
+        self.request(True)
         self.timer.start(900)
         if not tray:
             self.window.show()
@@ -95,8 +95,6 @@ class Session(QObject):
 
     def request(self,on):
         self.wanted = on
-        self.window.settings.setValue('resumeMacros',on)
-        self.window.settings.sync()
         self.delay = 1
         self.next_try = 0
 

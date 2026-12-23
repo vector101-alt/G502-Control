@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 from struct import unpack_from, pack
 from time import sleep
 
+from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import (QDialog, QLabel, QVBoxLayout, QGridLayout, QSpinBox,
                              QMenu, QButtonGroup, QRadioButton, QWidget, QHBoxLayout, QPushButton, QMessageBox)
 from editor import button, line
@@ -201,9 +202,12 @@ class SensorDialog(QDialog):
 
 class SensorBar(QWidget):
     """Quick DPI selection and an independent polling-rate menu."""
+    profile_changed = pyqtSignal(int)
+
     def __init__(self, parent):
         super().__init__(parent)
         self.snapshot = None
+        self.selection = None
         self.setStyleSheet('QPushButton:checked {background:#153446;color:#54dbff;border:1px solid #54dbff}')
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0,0,0,0)
@@ -231,6 +235,8 @@ class SensorBar(QWidget):
         self.menu.clear()
         if device is None:
             self.snapshot = None
+            self.selection = None
+            self.profile_changed.emit(0)
             self.rate.setText('Частота')
             self.rate.setEnabled(False)
             for item in self.slots:
@@ -241,6 +247,8 @@ class SensorBar(QWidget):
         current = device.settings
         live, interval = device.live()
         self.snapshot = device.p.folder, device.p.data
+        self.selection = device.p.sector, current.active
+        self.profile_changed.emit(int.from_bytes(device.p.sector))
         for i, item in enumerate(self.slots):
             item.setEnabled(True)
             item.setText(str(current.levels[i]))
@@ -260,6 +268,23 @@ class SensorBar(QWidget):
             action.setCheckable(True)
             action.setChecked(ms==interval)
             action.triggered.connect(lambda _, value=ms:self.change(interval=value))
+
+    def check_slot(self, path):
+        # Poll only the active sector and DPI index. Read flash on changes.
+        try:
+            with open(path, 'r+b', buffering=0) as stream:
+                dev = Hidpp(stream)
+                dev.feature = dev.call(0, bytes.fromhex('8100'), timeout=.15)[0]
+                if not dev.feature:
+                    return
+                sector = dev.call(4, timeout=.15)[:2]
+                index = dev.call(11, timeout=.15)[0]
+            if int.from_bytes(sector) in range(1, 6) and index in range(5):
+                if (sector, index) != self.selection:
+                    self.reload()
+                return sector, index
+        except (OSError, RuntimeError):
+            return
 
     def reload(self):
         try:

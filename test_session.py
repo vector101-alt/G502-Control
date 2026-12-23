@@ -13,6 +13,24 @@ class SessionTests(TestCase):
         self.session.window=self.window
         self.session.device=('event',1)
 
+    def test_macros_start_in_window_and_tray(self):
+        with patch('session.QLocalServer'), patch('session.socket_path', return_value='test'), \
+             patch('session.QDBusConnection'), patch('session.QTimer'), \
+             patch('session.QSystemTrayIcon'), patch('session.os.access', return_value=True), \
+             patch('session.connected', return_value=('event', 1)):
+            for tray in (False, True):
+                with self.subTest(tray=tray):
+                    session = Session(None)
+                    session.window = self.window
+                    self.window.settings.value.return_value = False
+                    session.start(tray)
+                    session.check()
+                    self.window.begin.assert_called_once_with(False, automatic=True)
+                    session.request(False)
+                    session.check()
+                    self.window.begin.assert_called_once()
+                    self.window.reset_mock()
+
     def test_autostart(self):
         with TemporaryDirectory() as d:
             path=Path(d)/'autostart/test.desktop'

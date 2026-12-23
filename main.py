@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QCheckBox, QMessageBox
 from diagram import Diagram
 from editor import Editor
 from sensor import SensorBar
+from mouse_memory import MemoryDialog
 from macros import binding
 import os
 import sys
@@ -73,7 +74,9 @@ class Panel(QWidget):
         self.battery = QLabel()
         self.power = QLabel()
         self.power.setStyleSheet('font-weight:600;')
-        row(QLabel('G502 X', objectName='title'), QLabel('LIGHTSPEED',objectName='accent'), None, self.battery, self.power, self.sensor)
+        self.memory = button('Память мыши', self.open_memory)
+        row(QLabel('G502 X', objectName='title'), self.memory, None, self.battery, self.power, self.sensor)
+        self.sensor.profile_changed.connect(self.show_slot)
         header = layout
         columns = QHBoxLayout()
         columns.setSpacing(22)
@@ -107,7 +110,7 @@ class Panel(QWidget):
         self.auto = QCheckBox('Автовыбор')
         self.auto.setChecked(self.settings.value('autoSelect',False,bool))
         self.auto.toggled.connect(self.toggle_auto)
-        self.auto.setToolTip('Во время работы макросов использовать профиль активного окна. Для остальных окон — Основной.')
+        self.auto.setToolTip('Для пользовательских профилей задаётся галочкой «Работа только в приложении». При автовыборе для остальных окон используется «Основной».')
         self.profile_controls = [self.profile_box,self.add_profile,self.edit_btn,self.remove_btn,self.auto]
         row(QLabel('Профиль',objectName='accent'),*self.profile_controls)
         self.tabs = {}
@@ -154,7 +157,7 @@ class Panel(QWidget):
         self.startup = QCheckBox('Автозапуск в трее')
         self.startup.setChecked(autostart_path().exists())
         self.startup.toggled.connect(self.set_startup)
-        self.startup.setToolTip('При входе в KDE восстановить последнее состояние макросов')
+        self.startup.setToolTip('При входе в KDE запустить приложение в трее и включить макросы')
         row(self.startup, None, QLabel('●  Назначено',objectName='accent'), QLabel('●  Выполняется', objectName='active'),None,QLabel('Esc в окне — остановка', objectName='hint'), self.hide_button)
         self.escape = QShortcut(QKeySequence('Esc'), self)
         self.escape.activated.connect(self.stop)
@@ -179,7 +182,7 @@ class Panel(QWidget):
         self.timer.timeout.connect(self.poll)
         self.timer.start(100)
         self.device_timer = QTimer(self)
-        self.device_timer.timeout.connect(self.refresh)
+        self.device_timer.timeout.connect(lambda: self.refresh(poll_slot=True))
         self.device_timer.start(2500)
         self.pick(self.profiles.selected)
 
@@ -210,8 +213,10 @@ class Panel(QWidget):
 
     def pick(self, name):
         self.profiles.selected = name
-        if not any(spec['apps'] for spec in self.profiles.data.values()):
-            self.auto.setChecked(False)
+        has_rules = any(spec['apps'] for spec in self.profiles.data.values())
+        self.auto.setEnabled(name == BASE and has_rules)
+        if name != BASE or not has_rules:
+            self.auto.setChecked(bool(self.profiles.data[name]['apps']))
         self.profile_box.clear()
         self.profile_box.addItems(self.profiles.data)
         self.display(name)
@@ -222,7 +227,7 @@ class Panel(QWidget):
         self.displayed = name
         self.profile_box.setCurrentText(name)
         spec = self.profiles.data[name]
-        detail = ', '.join(spec['apps']) or ('По умолчанию' if name==BASE else 'Ручной выбор')
+        detail = ', '.join(spec['apps']) or ('По умолчанию' if name==BASE else 'Все приложения')
         if spec.get('dpi'):
             detail += f" · {spec['dpi']} DPI"
         if spec.get('interval'):
@@ -238,8 +243,9 @@ class Panel(QWidget):
             if dlg.exec():
                 self.pick(self.profiles.selected)
                 if self.profiles.data[self.displayed]['apps']:
-                    self.auto.setChecked(True)
-                    self.status.setText('При запуске профиль будет выбран по активному окну.')
+                    self.status.setText('Профиль работает только в указанных приложениях.')
+                else:
+                    self.status.setText('Профиль работает во всех окнах.')
         finally:
             self.focus.unload('windows')
             self.focus.windows.disconnect(dlg.populate)
@@ -277,12 +283,25 @@ class Panel(QWidget):
         try:
             dpi,interval = self.game_sensor.switch(self.displayed)
             self.sensor_error = ''
+            self.show_slot(int.from_bytes(self.game_sensor.current))
             self.set_tray_status(f'G502 Control • {self.displayed} • {dpi} DPI • {1000//interval} Гц')
             for item in self.sensor.slots:
                 item.setChecked(item.text()==str(dpi))
             self.sensor.rate.setText(f'Частота · {1000//interval} Гц')
         except Exception as exc:
             self.sensor_error = str(exc)
+
+    def show_slot(self, number):
+        self.memory.setText(f'Память мыши · №{number}' if number else 'Память мыши')
+
+    def open_memory(self):
+        try:
+            dialog = MemoryDialog(self)
+            dialog.exec()
+            dialog.deleteLater()
+        except Exception as exc:
+            QMessageBox.warning(self, 'Память мыши', str(exc))
+        self.sensor.reload()
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -362,7 +381,7 @@ class Panel(QWidget):
         except Exception as exc:
             self.status.setText(str(exc))
 
-    def refresh(self):
+    def refresh(self, *, poll_slot=False):
         self.hide_button.setVisible(QSystemTrayIcon.isSystemTrayAvailable())
         self.tray_start.setEnabled(not self.worker)
         mouse = discover()
@@ -374,12 +393,22 @@ class Panel(QWidget):
                        (raw and not os.access(raw, os.R_OK | os.W_OK)))
         sensor_path = raw if raw and os.access(raw,os.R_OK | os.W_OK) else None
         self.sensor.setEnabled(bool(sensor_path and not self.game_sensor and not (self.worker and self.worker.detect)))
+        self.memory.setEnabled(bool(sensor_path and not self.worker))
+        self.memory.setToolTip('Остановите макросы для настройки памяти.' if self.worker else
+                               'Встроенные профили мыши, переключение G9 и настройка DPI')
         if sensor_path != self.sensor_path:
             self.sensor_path = sensor_path
             if sensor_path and self.isVisible() and self.sensor.isEnabled():
                 self.sensor.reload()
             elif not sensor_path:
                 self.sensor.render(None)
+        elif (poll_slot and sensor_path and self.isVisible() and self.sensor.isEnabled()
+              and not self.sensor.menu.isVisible() and (mouse.wired or mouse.power('online') != '0')):
+            dialog = QApplication.activeModalWidget()
+            if dialog is None or isinstance(dialog, MemoryDialog):
+                selection = self.sensor.check_slot(sensor_path)
+                if dialog and selection:
+                    dialog.observe(*selection)
         self.undo.setEnabled(bool(raw and not missing and not self.worker))
         self.access.setVisible(missing)
         self.access.setEnabled(self.auth.state() == QProcess.ProcessState.NotRunning)
@@ -469,6 +498,7 @@ class Panel(QWidget):
         if not detect and not automatic:
             self.session.request(True)
         self.tray_start.setEnabled(False)
+        self.memory.setEnabled(False)
         self.set_tray_status('G502 Control • '+self.displayed)
         self.worker = Worker(active,detect,list(self.variants.values()))
         if auto:
@@ -553,5 +583,5 @@ if __name__ == '__main__':
     window = Panel()
     app.aboutToQuit.connect(window.session.close)
     signal.signal(signal.SIGTERM,lambda *_:app.quit())
-    window.session.start('--tray' in sys.argv,'--resume' in sys.argv)
+    window.session.start('--tray' in sys.argv)
     sys.exit(app.exec())

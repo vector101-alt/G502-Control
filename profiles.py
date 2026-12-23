@@ -1,6 +1,6 @@
 import json
 from copy import deepcopy
-from PyQt6.QtWidgets import QDialog, QVBoxLayout, QLineEdit, QLabel, QComboBox, QCheckBox, QSpinBox
+from PyQt6.QtWidgets import QDialog, QWidget, QVBoxLayout, QLineEdit, QLabel, QComboBox, QCheckBox, QSpinBox
 from editor import line, button
 
 BASE = 'Основной'
@@ -77,10 +77,18 @@ class ProfileDialog(QDialog):
         self.apps.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         layout.addWidget(QLabel('Название профиля'))
         layout.addWidget(self.name)
-        layout.addWidget(QLabel('Открытые приложения'))
-        line(layout,self.apps,button('Добавить',self.add),button('Обновить',self.refresh))
-        layout.addWidget(self.rules)
-        hint=QLabel('Автовыбор срабатывает при переходе в окно программы. Оставьте поле пустым для ручного выбора.',objectName='hint')
+        self.app_only = QCheckBox('Работа только в приложении')
+        layout.addWidget(self.app_only)
+        self.app_controls = QWidget()
+        controls = QVBoxLayout(self.app_controls)
+        controls.setContentsMargins(0, 0, 0, 0)
+        controls.addWidget(QLabel('Открытые приложения'))
+        line(controls, self.apps, button('Добавить', self.add), button('Обновить', self.refresh))
+        controls.addWidget(self.rules)
+        self.app_controls.setEnabled(False)
+        layout.addWidget(self.app_controls)
+        hint = QLabel('Без галочки профиль работает во всех окнах. С галочкой добавьте одно '
+                      'или несколько приложений из списка или введите их идентификаторы.', objectName='hint')
         hint.setWordWrap(True)
         layout.addWidget(hint)
         self.dpi = QSpinBox()
@@ -105,7 +113,7 @@ class ProfileDialog(QDialog):
         self.copy.setChecked(True)
         if editing:
             self.name.setText(self.store.selected)
-            self.rules.setText(', '.join(self.store.data[self.store.selected]['apps']))
+            self.rules.setText(', '.join(spec['apps']))
         else:
             layout.addWidget(self.copy)
         self.error = QLabel()
@@ -113,9 +121,21 @@ class ProfileDialog(QDialog):
         layout.addWidget(self.error)
         line(layout,button('Отмена',self.reject),None,button('Сохранить',self.submit))
         self.focus.windows.connect(self.populate)
-        self.refresh()
+        self.app_only.toggled.connect(self.toggle_apps)
+        if editing:
+            self.app_only.setChecked(bool(spec['apps']))
+
+    def toggle_apps(self, enabled):
+        self.app_controls.setEnabled(enabled)
+        self.error.clear()
+        if enabled:
+            self.refresh()
+        else:
+            self.focus.unload('windows')
 
     def populate(self, apps):
+        if not self.app_only.isChecked():
+            return
         self.apps.clear()
         self.apps.addItems(apps)
         self.focus.unload('windows')
@@ -135,7 +155,10 @@ class ProfileDialog(QDialog):
             dpi = self.dpi.value()
             if dpi and (dpi<100 or dpi%50):
                 raise ValueError('Укажите 0 или DPI от 100 до 25 600 с шагом 50.')
-            self.store.update(self.name.text(),self.rules.text(),self.editing,self.copy.isChecked(),
+            apps = self.rules.text() if self.app_only.isChecked() else ''
+            if self.app_only.isChecked() and not any(app.strip() for app in apps.split(',')):
+                raise ValueError('Добавьте приложение или снимите галочку «Работа только в приложении».')
+            self.store.update(self.name.text(),apps,self.editing,self.copy.isChecked(),
                               dpi,self.rate.currentData())
             self.accept()
         except ValueError as exc:

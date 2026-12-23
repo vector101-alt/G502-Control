@@ -14,10 +14,26 @@ LABELS = {277: 'G6  ·  Прицел', 278: 'G7  ·  Верхняя DPI −', 27
 BACKUPS = Path.home() / '.local/share/G502Control/backups'
 
 
+def seal(body):
+    return body + crc_hqx(body, 65535).to_bytes(2)
+
+
 def checked(data):
     if len(data) != 255 or crc_hqx(data[:-2], 65535) != int.from_bytes(data[-2:]):
         raise RuntimeError('Не совпала контрольная сумма профиля')
     return data
+
+
+def backup_sectors(p, writes, label):
+    folder = p.folder / f'{label}-{time.time_ns()}'
+    folder.mkdir(parents=True)
+    for sector,before,after in writes:
+        checked(before)
+        checked(after)
+        with (folder/(sector.hex()+'.bin')).open('xb') as f:
+            f.write(before)
+            f.flush()
+            os.fsync(f.fileno())
 
 
 def mapping(code):
@@ -50,11 +66,11 @@ class Hidpp:
         self.stream = stream
         self.feature = 0
 
-    def call(self, fn, args=b''):
+    def call(self, fn, args=b'', timeout=1.5):
         packet = bytes((17, 255, self.feature, fn*16+12)) + args
         self.stream.write(packet.ljust(20, b'\0'))
-        end = time.monotonic()+1.5
-        while time.monotonic() < end and select.select([self.stream], [], [], 1.5)[0]:
+        end = time.monotonic()+timeout
+        while time.monotonic() < end and select.select([self.stream], [], [], max(0, end-time.monotonic()))[0]:
             reply = self.stream.read(64)
             if len(reply) == 20 and reply[2:4] == packet[2:4]:
                 return reply[4:]

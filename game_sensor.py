@@ -1,14 +1,8 @@
 """Per-application settings. Flash writes are restricted to explicit setup."""
-from binascii import crc_hqx
-from time import sleep, time_ns
-import os
+from time import sleep
 
-from onboard import checked, raw_path, Hidpp
+from onboard import backup_sectors, checked, seal, raw_path, Hidpp
 from sensor import DeviceSensor
-
-
-def seal(body):
-    return body + crc_hqx(body,65535).to_bytes(2)
 
 
 def rate_copy(source, slot, interval):
@@ -61,15 +55,7 @@ def plan(p, intervals):
 def provision(p,writes):
     if not writes:
         return
-    folder = p.folder / f'rates-{time_ns()}'
-    folder.mkdir(parents=True)
-    for sector,before,after in writes:
-        checked(before)
-        checked(after)
-        with (folder/(sector.hex()+'.bin')).open('xb') as f:
-            f.write(before)
-            f.flush()
-            os.fsync(f.fileno())
+    backup_sectors(p, writes, 'rates')
     for sector,before,after in writes:
         if p.call(4)[:2]!=p.sector or p.read()!=p.data or p.read(sector)!=before:
             raise ValueError('Профиль изменился. Остановлена настройка частоты.')
