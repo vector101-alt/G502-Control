@@ -1,4 +1,4 @@
-from i18n import tr, install_qt_translations
+from i18n import LANGUAGE, LANGUAGES, language, preference, tr, install_qt_translations
 import json
 import signal
 from focus import Focus
@@ -159,7 +159,16 @@ class Panel(QWidget):
         self.startup.setChecked(autostart_path().exists())
         self.startup.toggled.connect(self.set_startup)
         self.startup.setToolTip(tr('При входе в KDE запустить приложение в трее и включить макросы'))
-        row(self.startup, None, QLabel(tr('●  Назначено'),objectName='accent'), QLabel(tr('●  Выполняется'), objectName='active'),None,QLabel(tr('Esc в окне — остановка'), objectName='hint'), self.hide_button)
+        self.restart_requested = False
+        self.language_box = QComboBox()
+        self.language_box.addItem(tr('Язык системы'), 'system')
+        for code, name in LANGUAGES.items():
+            self.language_box.addItem(name, code)
+        self.language_box.setCurrentIndex(self.language_box.findData(preference(self.settings)))
+        self.language_box.activated.connect(self.change_language)
+        language_label = QLabel(tr('Язык'))
+        language_label.setBuddy(self.language_box)
+        row(self.startup, language_label, self.language_box, None, QLabel(tr('●  Назначено'),objectName='accent'), QLabel(tr('●  Выполняется'), objectName='active'),None,QLabel(tr('Esc в окне — остановка'), objectName='hint'), self.hide_button)
         self.escape = QShortcut(QKeySequence('Esc'), self)
         self.escape.activated.connect(self.stop)
         self.tray = QSystemTrayIcon(self.windowIcon(), self)
@@ -186,6 +195,30 @@ class Panel(QWidget):
         self.device_timer.timeout.connect(lambda: self.refresh(poll_slot=True))
         self.device_timer.start(2500)
         self.pick(self.profiles.selected)
+
+    def change_language(self, index):
+        previous = preference(self.settings)
+        choice = self.language_box.itemData(index)
+        if choice == previous:
+            return
+        restart = language(os.environ, choice) != LANGUAGE
+        if restart:
+            answer = QMessageBox.question(
+                self, tr('Язык'),
+                tr('Перезапустить приложение для смены языка? Работающие макросы прервутся.'))
+            if answer != QMessageBox.StandardButton.Yes:
+                self.language_box.setCurrentIndex(self.language_box.findData(previous))
+                return
+        self.settings.setValue('language', choice)
+        self.settings.sync()
+        if self.settings.status() != QSettings.Status.NoError:
+            self.settings.setValue('language', previous)
+            self.language_box.setCurrentIndex(self.language_box.findData(previous))
+            QMessageBox.warning(self, tr('Язык'), tr('Не удалось сохранить язык.'))
+            return
+        if restart:
+            self.restart_requested = True
+            QApplication.quit()
 
     def set_startup(self,enabled):
         try:
@@ -586,4 +619,14 @@ if __name__ == '__main__':
     app.aboutToQuit.connect(window.session.close)
     signal.signal(signal.SIGTERM,lambda *_:app.quit())
     window.session.start('--tray' in sys.argv)
-    sys.exit(app.exec())
+    if '--paused' in sys.argv:
+        window.session.request(False)
+    result = app.exec()
+    if window.restart_requested:
+        # aboutToQuit has stopped the worker and closed the session socket.
+        args = [arg for arg in sys.orig_argv if arg not in ('--tray', '--paused')]
+        if not window.session.wanted:
+            args.append('--paused')
+        lock.unlock()
+        os.execv(sys.executable, args)
+    sys.exit(result)

@@ -20,6 +20,36 @@ class Editing(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
+    def test_language_selection(self):
+        from unittest.mock import patch
+        from PyQt6.QtWidgets import QMessageBox
+        from i18n import LANGUAGE, LANGUAGES, preference, language
+
+        settings = QSettings('G502Control', 'Mouse')
+        settings.clear()
+        self.addCleanup(settings.clear)
+        with patch('main.discover', return_value=None), patch('session.connected', return_value=None):
+            w = Panel()
+            self.addCleanup(w.close)
+            box = w.language_box
+            self.assertEqual(box.currentData(), 'system')
+            self.assertEqual({box.itemData(i) for i in range(box.count())}, {'system', *LANGUAGES})
+            target = 'en' if LANGUAGE != 'en' else 'ru'
+            with patch('main.QMessageBox.question') as ask, patch('main.QApplication.quit') as quit_app:
+                ask.return_value = QMessageBox.StandardButton.No
+                box.setCurrentIndex(box.findData(target))
+                box.activated.emit(box.currentIndex())
+                self.assertEqual(box.currentData(), 'system')
+                self.assertEqual(preference(settings), 'system')
+                quit_app.assert_not_called()
+                ask.return_value = QMessageBox.StandardButton.Yes
+                box.setCurrentIndex(box.findData(target))
+                box.activated.emit(box.currentIndex())
+                self.assertTrue(w.restart_requested)
+                quit_app.assert_called_once()
+                saved = preference(QSettings('G502Control', 'Mouse'))
+                self.assertEqual(language({'LANG': LANGUAGE}, saved), target)
+
     def test_battery_in_tray(self):
         from unittest.mock import patch, Mock
         mouse = Mock(event='/dev/mock', raw=None, wired=True)

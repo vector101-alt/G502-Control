@@ -1,6 +1,18 @@
 """G502 Control translations keyed by Russian source text."""
 
 MESSAGES = {
+    'Язык': {'en': 'Language', 'es': 'Idioma', 'zh': '语言'},
+    'Язык системы': {'en': 'System language', 'es': 'Idioma del sistema', 'zh': '系统语言'},
+    'Перезапустить приложение для смены языка? Работающие макросы прервутся.': {
+        'en': 'Restart the app to change language? Running macros will be interrupted.',
+        'es': '¿Reiniciar la aplicación para cambiar el idioma? Se interrumpirán las macros en ejecución.',
+        'zh': '要重启应用以切换语言吗？正在运行的宏将中断。',
+    },
+    'Не удалось сохранить язык.': {
+        'en': 'Could not save the language setting.',
+        'es': 'No se pudo guardar el idioma.',
+        'zh': '无法保存语言设置。',
+    },
     'Основной': {'en': 'Default', 'es': 'Predeterminado', 'zh': '默认'},
     'ЛКМ': {
         'en': 'LMB',
