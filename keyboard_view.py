@@ -1,4 +1,5 @@
 """Clickable 104-key ANSI layout. Positions are measured in key widths."""
+from i18n import tr
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QPushButton, QWidget
 from evdev import ecodes as E
@@ -9,7 +10,7 @@ CAPS = {'ESC':'Esc','SYSRQ':'Prt','SCROLLLOCK':'Scr','PAUSE':'Pau','GRAVE':'`',
         'SEMICOLON':';','APOSTROPHE':"'",'ENTER':'Enter','LEFTSHIFT':'Shift',
         'RIGHTSHIFT':'Shift','COMMA':',','DOT':'.','SLASH':'/','LEFTCTRL':'Ctrl',
         'RIGHTCTRL':'Ctrl','LEFTMETA':'Meta','RIGHTMETA':'Meta','LEFTALT':'Alt',
-        'RIGHTALT':'Alt','MENU':'☰','SPACE':'Пробел','INSERT':'Ins','DELETE':'Del',
+        'RIGHTALT':'Alt','MENU':'☰','SPACE':tr('Пробел'),'INSERT':'Ins','DELETE':'Del',
         'HOME':'Home','END':'End','PAGEUP':'PgUp','PAGEDOWN':'PgDn','UP':'↑',
         'LEFT':'←','DOWN':'↓','RIGHT':'→','NUMLOCK':'Num','KPSLASH':'/',
         'KPASTERISK':'×','KPMINUS':'−','KPPLUS':'+','KPENTER':'↵','KPDOT':'.'}

@@ -1,4 +1,5 @@
 """Sensor controls for the five onboard DPI slots on the G502 X LS."""
+from i18n import tr
 from binascii import crc_hqx
 from dataclasses import dataclass, replace
 from struct import unpack_from, pack
@@ -29,20 +30,20 @@ class Limits:
 
     def validate(self, settings):
         if settings.interval not in self.intervals:
-            raise ValueError('Мышь не поддерживает эту частоту.')
+            raise ValueError(tr('Мышь не поддерживает эту частоту.'))
         if len(settings.levels) != 5 or any(i not in range(5) for i in
                 (settings.active, settings.default, settings.shift)):
-            raise ValueError('Выберите ступени DPI.')
+            raise ValueError(tr('Выберите ступени DPI.'))
         for v in settings.levels:
             if not self.low <= v <= self.high or (v-self.low) % self.step:
-                raise ValueError(f'Допустимый диапазон {self.low}–{self.high} DPI с шагом {self.step}.')
+                raise ValueError(tr('Допустимый диапазон {0}–{1} DPI с шагом {2}.', self.low, self.high, self.step))
 
 
 def feature(p, number):
     dev = Hidpp(p.stream)
     dev.feature = dev.call(0, number.to_bytes(2))[0]
     if not dev.feature:
-        raise RuntimeError('Мышь не поддерживает настройку сенсора.')
+        raise RuntimeError(tr('Мышь не поддерживает настройку сенсора.'))
     return dev
 
 
@@ -51,7 +52,7 @@ def capabilities(dpi, rate):
     step = encoded & 0x1fff
     intervals = tuple(i for i in (1,2,4,8) if rate & (1 << (i-1)))
     if not (encoded & 0xe000 == 0xe000 and step and 0 < low < high and intervals):
-        raise RuntimeError('Неизвестный формат параметров сенсора.')
+        raise RuntimeError(tr('Неизвестный формат параметров сенсора.'))
     return Limits(low, high, step, intervals)
 
 
@@ -82,24 +83,24 @@ class DeviceSensor:
     def apply(self, expected, settings):
         p = self.p
         if expected != (p.folder, p.data) or p.call(4)[:2] != p.sector:
-            raise RuntimeError('Профиль изменился. Нажмите «Обновить».')
+            raise RuntimeError(tr('Профиль изменился. Нажмите «Обновить».'))
         new = encode(p.data, settings, self.limits)
         p.commit(new)
         if p.call(4)[:2] != p.sector:
-            raise RuntimeError('Профиль переключён. Нажмите «Обновить».')
+            raise RuntimeError(tr('Профиль переключён. Нажмите «Обновить».'))
         if p.call(11)[0] != settings.active or self.live()[0] != settings.levels[settings.active]:
             p.call(12, bytes([settings.active]))
         for _ in range(4):
             if self.live() == (settings.levels[settings.active], settings.interval) and p.call(11)[0] == settings.active:
                 return
             sleep(.06)
-        raise RuntimeError('Профиль сохранён, но текущие параметры отличаются. Нажмите «Обновить».')
+        raise RuntimeError(tr('Профиль сохранён, но текущие параметры отличаются. Нажмите «Обновить».'))
 
 
 class SensorDialog(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
-        self.setWindowTitle('G502 X • Настройки DPI')
+        self.setWindowTitle(tr('G502 X • Настройки DPI'))
         self.setMinimumWidth(570)
         self.setStyleSheet("""
             QRadioButton::indicator {width:15px; height:15px; border-radius:9px;
@@ -111,12 +112,12 @@ class SensorDialog(QDialog):
         layout.setContentsMargins(22,20,22,20)
         layout.setSpacing(12)
         self.title = QLabel(objectName='accent')
-        line(layout, QLabel('Настройки DPI',objectName='title'),None,self.title)
+        line(layout, QLabel(tr('Настройки DPI'),objectName='title'),None,self.title)
         self.range = QLabel(objectName='hint')
         layout.addWidget(self.range)
         grid = QGridLayout()
         layout.addLayout(grid)
-        for col, title in enumerate(['Ступень','DPI','Сейчас','При старте','Прицел']):
+        for col, title in enumerate([tr('Ступень'),'DPI',tr('Сейчас'),tr('При старте'),tr('Прицел')]):
             grid.addWidget(QLabel(title,objectName='hint'),0,col)
         self.groups = [QButtonGroup(self) for _ in range(3)]
         self.boxes = []
@@ -128,7 +129,7 @@ class SensorDialog(QDialog):
             grid.addWidget(field,i+1,1)
             for col, group in enumerate(self.groups,2):
                 radio = QRadioButton()
-                radio.setAccessibleName(f'Ступень {i+1}, {grid.itemAtPosition(0,col).widget().text()}')
+                radio.setAccessibleName(tr('Ступень {0}, {1}', i + 1, grid.itemAtPosition(0, col).widget().text()))
                 group.addButton(radio,i)
                 grid.addWidget(radio,i+1,col)
         self.hint = QLabel(objectName='hint')
@@ -137,11 +138,11 @@ class SensorDialog(QDialog):
         self.status = QLabel()
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
-        self.undo = button('Отменить правку',self.revert)
+        self.undo = button(tr('Отменить правку'),self.revert)
         self.undo.setEnabled(False)
-        self.apply_btn = button('Применить',self.apply)
+        self.apply_btn = button(tr('Применить'),self.apply)
         self.apply_btn.setObjectName('start')
-        line(layout,button('Обновить',self.reload),self.undo,None,button('Закрыть',self.reject),self.apply_btn)
+        line(layout,button(tr('Обновить'),self.reload),self.undo,None,button(tr('Закрыть'),self.reject),self.apply_btn)
         self.load()
 
     def load(self):
@@ -151,17 +152,17 @@ class SensorDialog(QDialog):
             self.snapshot = p.folder, p.data
             self.current = dev.settings
             lim = dev.limits
-            self.title.setText(f'Профиль {int.from_bytes(p.sector)}   •   {live} DPI')
-            self.range.setText(f'{lim.low}–{lim.high} DPI   ·   Шаг {lim.step}')
+            self.title.setText(tr('Профиль {0}   •   {1} DPI', int.from_bytes(p.sector), live))
+            self.range.setText(tr('{0}–{1} DPI   ·   Шаг {2}', lim.low, lim.high, lim.step))
             for box in self.boxes:
                 box.setRange(lim.low, lim.high)
                 box.setSingleStep(lim.step)
             self.fill(self.current)
-            hint = '«Сейчас» переключает ступень. Остальные изменения сохраняются в памяти мыши.'
+            hint = tr('«Сейчас» переключает ступень. Остальные изменения сохраняются в памяти мыши.')
             if p.data[48:50] != bytes.fromhex('9007'):
-                hint += ' Для прицела верните исходное действие G6.'
+                hint += tr(' Для прицела верните исходное действие G6.')
             self.hint.setText(hint)
-            self.status.setText('Настройки прочитаны с мыши.')
+            self.status.setText(tr('Настройки прочитаны с мыши.'))
 
     def fill(self, settings):
         for box, value in zip(self.boxes, settings.levels):
@@ -178,7 +179,7 @@ class SensorDialog(QDialog):
 
     def revert(self):
         self.fill(self.previous)
-        self.status.setText('Предыдущие значения выбраны. Нажмите «Применить» для возврата.')
+        self.status.setText(tr('Предыдущие значения выбраны. Нажмите «Применить» для возврата.'))
 
     def apply(self):
         settings = Sensor(tuple(b.value() for b in self.boxes),
@@ -191,11 +192,11 @@ class SensorDialog(QDialog):
             self.undo.setEnabled(False)
             self.load()
             if self.snapshot[0] != p.folder or self.current != settings:
-                raise RuntimeError('Профиль изменился. Проверьте значения.')
+                raise RuntimeError(tr('Профиль изменился. Проверьте значения.'))
             if previous != settings:
                 self.previous = previous
                 self.undo.setEnabled(True)
-            self.status.setText('Мышь подтвердила настройки DPI.')
+            self.status.setText(tr('Мышь подтвердила настройки DPI.'))
         except Exception as exc:
             self.status.setText(str(exc))
 
@@ -213,7 +214,7 @@ class SensorBar(QWidget):
         layout.setContentsMargins(0,0,0,0)
         layout.setSpacing(5)
         self.edit = button('DPI ⚙', self.open_editor)
-        self.edit.setToolTip('Настроить ступени DPI, стартовую чувствительность и прицел')
+        self.edit.setToolTip(tr('Настроить ступени DPI, стартовую чувствительность и прицел'))
         layout.addWidget(self.edit)
         self.slots = []
         for i in range(5):
@@ -223,9 +224,9 @@ class SensorBar(QWidget):
             layout.addWidget(item)
             self.slots.append(item)
         layout.addSpacing(10)
-        self.rate = QPushButton('Частота')
+        self.rate = QPushButton(tr('Частота'))
         self.rate.setMinimumWidth(165)
-        self.rate.setToolTip('Частота опроса сохраняется в текущем профиле мыши')
+        self.rate.setToolTip(tr('Частота опроса сохраняется в текущем профиле мыши'))
         self.menu = QMenu(self.rate)
         self.rate.setMenu(self.menu)
         layout.addWidget(self.rate)
@@ -237,7 +238,7 @@ class SensorBar(QWidget):
             self.snapshot = None
             self.selection = None
             self.profile_changed.emit(0)
-            self.rate.setText('Частота')
+            self.rate.setText(tr('Частота'))
             self.rate.setEnabled(False)
             for item in self.slots:
                 item.setEnabled(False)
@@ -253,18 +254,18 @@ class SensorBar(QWidget):
             item.setEnabled(True)
             item.setText(str(current.levels[i]))
             item.setChecked(i == current.active)
-            roles = [f'Ступень {i+1}']
+            roles = [tr('Ступень {0}', i + 1)]
             if i == current.default:
-                roles.append('при старте')
+                roles.append(tr('при старте'))
             if i == current.shift:
-                roles.append('прицел')
+                roles.append(tr('прицел'))
             if i == current.active:
-                roles.append(f'сейчас {live} DPI')
+                roles.append(tr('сейчас {0} DPI', live))
             item.setToolTip(' · '.join(roles))
         self.rate.setEnabled(True)
-        self.rate.setText(f'Частота · {1000//interval} Гц')
+        self.rate.setText(tr('Частота · {0} Гц', 1000 // interval))
         for ms in device.limits.intervals:
-            action = self.menu.addAction(f'{1000//ms} Гц')
+            action = self.menu.addAction(tr('{0} Гц', 1000 // ms))
             action.setCheckable(True)
             action.setChecked(ms==interval)
             action.triggered.connect(lambda _, value=ms:self.change(interval=value))
@@ -290,7 +291,7 @@ class SensorBar(QWidget):
         try:
             with profile() as p:
                 self.render(DeviceSensor(p))
-            self.edit.setToolTip('Настроить ступени DPI, стартовую чувствительность и прицел')
+            self.edit.setToolTip(tr('Настроить ступени DPI, стартовую чувствительность и прицел'))
         except Exception as exc:
             self.render(None)
             self.edit.setToolTip(str(exc))
@@ -301,7 +302,7 @@ class SensorBar(QWidget):
             dialog.exec()
             dialog.deleteLater()
         except Exception as exc:
-            QMessageBox.warning(self,'Настройки DPI',str(exc))
+            QMessageBox.warning(self,tr('Настройки DPI'),str(exc))
         self.reload()
 
     def change(self, **fields):
@@ -309,7 +310,7 @@ class SensorBar(QWidget):
             with profile() as p:
                 device = DeviceSensor(p)
                 if self.snapshot != (p.folder, p.data):
-                    raise RuntimeError('Профиль мыши изменился. Проверьте обновлённые значения и повторите выбор.')
+                    raise RuntimeError(tr('Профиль мыши изменился. Проверьте обновлённые значения и повторите выбор.'))
                 updated = replace(device.settings, **fields)
                 if updated != device.settings:
                     device.apply(self.snapshot, updated)

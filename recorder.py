@@ -1,4 +1,5 @@
 """Edit a private copy of a sequence; physical input is local to this dialog."""
+from i18n import tr
 from copy import deepcopy
 from time import monotonic
 from PyQt6.QtCore import Qt, QEvent, QTimer
@@ -24,7 +25,7 @@ for symbol,key in zip('!@#$%^&*()_+{}|:"<>?~','1234567890-=[]\\;\',./`'):
 class Recorder(QDialog):
     def __init__(self,parent,steps=None,recording=True):
         super().__init__(parent)
-        self.setWindowTitle('Действия макроса')
+        self.setWindowTitle(tr('Действия макроса'))
         self.resize(1060,758)
         self.editing = steps is not None
         self.steps = deepcopy(steps or [])
@@ -43,26 +44,26 @@ class Recorder(QDialog):
         self.rec = QPushButton(objectName='recording')
         self.rec.setCheckable(True)
         self.rec.clicked.connect(self.set_recording)
-        self.timing = QCheckBox('Записывать интервалы')
+        self.timing = QCheckBox(tr('Записывать интервалы'))
         self.timing.setChecked(True)
         self.timing.toggled.connect(self.break_timing)
-        self.ru = QCheckBox('Русские буквы')
-        line(root,QLabel('Действия макроса',objectName='heading'),None,self.ru,self.timing,self.rec)
+        self.ru = QCheckBox(tr('Русские буквы'))
+        line(root,QLabel(tr('Действия макроса'),objectName='heading'),None,self.ru,self.timing,self.rec)
         self.keyboard = Keyboard()
         self.keyboard.tapped.connect(self.tap)
         self.ru.toggled.connect(self.keyboard.translate_caps)
-        self.ru.setToolTip('Меняет подписи клавиш. Раскладка в системе остаётся прежней.')
+        self.ru.setToolTip(tr('Меняет подписи клавиш. Раскладка в системе остаётся прежней.'))
         root.addWidget(self.keyboard,3)
-        self.pad = QLabel('Нажмите здесь любой кнопкой мыши',objectName='pad')
+        self.pad = QLabel(tr('Нажмите здесь любой кнопкой мыши'),objectName='pad')
         self.pad.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.pad.installEventFilter(self)
-        self.pad.setToolTip("Во время записи нажмите здесь ЛКМ, ПКМ или СКМ")
-        self.single = button('Отдельным шагом',self.modifier_step)
+        self.pad.setToolTip(tr('Во время записи нажмите здесь ЛКМ, ПКМ или СКМ'))
+        self.single = button(tr('Отдельным шагом'),self.modifier_step)
         self.single.setEnabled(False)
         self.tip = QLabel(objectName='hint')
         line(root,self.tip,self.single,None,*(button(name,lambda c=c:self.tap(c)) for c,name in MOUSE.items()),self.pad)
         self.table = QTableWidget(0,3)
-        self.table.setHorizontalHeaderLabels(['Последовательность','Зажать, мс','Пауза, мс'])
+        self.table.setHorizontalHeaderLabels([tr('Последовательность'),tr('Зажать, мс'),tr('Пауза, мс')])
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -78,7 +79,7 @@ class Recorder(QDialog):
         self.hold,self.gap = QSpinBox(),QSpinBox()
         for field,low in [(self.hold,10),(self.gap,0)]:
             field.setRange(low,60000)
-            field.setSuffix(' мс')
+            field.setSuffix(tr(' мс'))
             field.setValue(25)
             field.setKeyboardTracking(False)
             field.setMinimumWidth(118)
@@ -86,14 +87,14 @@ class Recorder(QDialog):
             field.installEventFilter(self)
         self.up = button('↑',lambda:self.move(-1))
         self.down = button('↓',lambda:self.move(1))
-        self.remove = button('Удалить',self.delete)
-        self.up.setToolTip('Переместить выше')
-        self.down.setToolTip('Переместить ниже')
-        line(root,QLabel('Зажать'),self.hold,QLabel('Пауза'),self.gap,None,self.up,self.down,self.remove)
+        self.remove = button(tr('Удалить'),self.delete)
+        self.up.setToolTip(tr('Переместить выше'))
+        self.down.setToolTip(tr('Переместить ниже'))
+        line(root,QLabel(tr('Зажать')),self.hold,QLabel(tr('Пауза')),self.gap,None,self.up,self.down,self.remove)
         self.info = QLabel(objectName='hint')
-        self.finish = button('Сохранить шаги' if steps is not None else 'Добавить запись',self.accept)
+        self.finish = button(tr('Сохранить шаги') if steps is not None else tr('Добавить запись'),self.accept)
         self.finish.setObjectName('start')
-        line(root,self.info,None,button('Отмена',self.reject),self.finish)
+        line(root,self.info,None,button(tr('Отмена'),self.reject),self.finish)
         for btn in self.findChildren(QPushButton):
             btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             btn.setAutoDefault(False)
@@ -107,9 +108,9 @@ class Recorder(QDialog):
         self.break_timing()
         self.recording = on
         self.rec.setChecked(on)
-        self.rec.setText('■  Стоп' if on else '●  Запись')
+        self.rec.setText(tr('■  Стоп') if on else tr('●  Запись'))
         self.timing.setEnabled(on)
-        self.pad.setText("Поле записи кликов")
+        self.pad.setText(tr('Поле записи кликов'))
         self.pad.setVisible(on)
         if on:
             self.setFocus()
@@ -125,10 +126,10 @@ class Recorder(QDialog):
         self.down.setEnabled(0<=i<len(self.steps)-1)
         self.remove.setEnabled(i>=0)
         self.single.setEnabled(bool(self.sticky))
-        self.tip.setText(label(self.sticky)+' + …' if self.sticky else 'Ctrl, Shift, Alt, Meta → клавиша')
+        self.tip.setText(label(self.sticky)+' + …' if self.sticky else tr('Ctrl, Shift, Alt, Meta → клавиша'))
         self.finish.setEnabled(not self.sticky and (bool(self.steps) or self.editing))
-        self.info.setText(f'Шагов {len(self.steps)}  ·  {sum(s[1]+s[2] for s in self.steps)} мс  ·  '+
-                          ('Запись в этом окне' if self.recording else 'Новый шаг после выбранного'))
+        self.info.setText(tr('Шагов {0}  ·  {1} мс  ·  ', len(self.steps), sum((s[1] + s[2] for s in self.steps)))+
+                          (tr('Запись в этом окне') if self.recording else tr('Новый шаг после выбранного')))
         self.keyboard.highlight(self.sticky or (self.steps[i][0] if i>=0 else []))
 
     def paint_row(self,i):

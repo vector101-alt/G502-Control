@@ -1,3 +1,4 @@
+from i18n import tr
 from pathlib import Path
 from PyQt6.QtCore import Qt, QPointF, QRectF, pyqtSignal
 from PyQt6.QtGui import QPainter, QColor, QPen, QFont, QPolygonF
@@ -69,12 +70,12 @@ class Diagram(QWidget):
         spec = self.specs[code]
         actions = [step for phase in spec['steps'][:3 if spec['mode']==3 else 1] for step in phase]
         if not actions:
-            return 'Без макроса'
+            return tr('Без макроса')
         action = label(actions[0][0])
         if len(actions)>1:
             action += f' +{len(actions)-1}'
         elif spec['mode']==1 and actions[0][0] == [272]:
-            action += f' · {sum(actions[0][1:])} мс'
+            action += tr(' · {0} мс', sum(actions[0][1:]))
         return spec['name'].strip() or action
 
     def paintEvent(self, event):

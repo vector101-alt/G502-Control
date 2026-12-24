@@ -1,8 +1,9 @@
+from i18n import tr
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QPushButton
 from evdev import ecodes as E
 
-MOUSE = {272: 'ЛКМ', 273: 'ПКМ', 274: 'СКМ'}
+MOUSE = {272: tr('ЛКМ'), 273: tr('ПКМ'), 274: tr('СКМ')}
 MODS = {29:'Ctrl', 42:'Shift', 56:'Alt', 125:'Meta'}
 NAMES = {**MOUSE, **MODS, 97:'R Ctrl',54:'R Shift',100:'R Alt',126:'R Meta'}
 KEYS = {ord(c): E.ecodes['KEY_'+c] for c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'}

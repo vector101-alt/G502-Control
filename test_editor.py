@@ -1,3 +1,4 @@
+from i18n import tr
 import os
 import unittest
 import tempfile
@@ -28,12 +29,13 @@ class Editing(unittest.TestCase):
             self.addCleanup(w.close)
             w.display(w.profiles.selected)
             self.assertFalse(w.battery.pixmap().isNull())
-            self.assertIn('55%  ·  Заряжается', w.tray.toolTip())
+            self.assertIn('55%  ·  ' + tr('Заряжается'), w.tray.toolTip())
             self.assertEqual(w.tray_power.text(), w.power.text())
             w.update_battery(None)
             self.assertTrue(w.battery.isHidden())
             self.assertNotIn('55%', w.tray.toolTip())
-            self.assertIn(w.displayed, w.tray.toolTip())
+            self.assertEqual(w.displayed, w.profile_box.currentData())
+            self.assertIn(w.profile_box.currentText(), w.tray.toolTip())
 
     def test_save(self):
         QSettings("G502Control","Mouse").clear()
@@ -96,7 +98,7 @@ class Editing(unittest.TestCase):
         with patch('sensor.profile',return_value=nullcontext(p)), patch('sensor.DeviceSensor',return_value=device):
             bar=SensorBar(None)
             bar.reload()
-            self.assertEqual([a.text() for a in bar.menu.actions()],['1000 Гц','500 Гц','250 Гц','125 Гц'])
+            self.assertEqual([a.text() for a in bar.menu.actions()],[tr('{0} Гц', hz) for hz in (1000, 500, 250, 125)])
             for i,interval in enumerate((1,2,4,8)):
                 bar.menu.actions()[i].trigger()
                 self.assertEqual(device.settings.interval,interval)
@@ -267,6 +269,6 @@ class Editing(unittest.TestCase):
                 self.assertEqual(decode(p.read(SLOTS[4]),0).levels[2], 1750)
                 self.assertTrue(dlg.save.isEnabled())
                 dlg.observe(SLOTS[1], 1)
-                self.assertIn('№2', dlg.current.text())
+                self.assertIn(tr('Сейчас №{0}', 2), dlg.current.text())
                 self.assertFalse(dlg.save.isEnabled())
                 dlg.close()

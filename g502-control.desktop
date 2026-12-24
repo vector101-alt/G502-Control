@@ -1,7 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=G502 Control
-Comment=Профили, макросы и настройки Logitech G502 X LIGHTSPEED
+Comment=Mouse profiles, macros and sensor controls for the Logitech G502 X LIGHTSPEED
+Comment[ru]=Профили, макросы и настройки сенсора Logitech G502 X LIGHTSPEED
+Comment[es]=Perfiles, macros y ajustes del sensor para Logitech G502 X LIGHTSPEED
+Comment[zh_CN]=Logitech G502 X LIGHTSPEED 鼠标配置、宏和传感器设置
 Exec=/usr/bin/g502-control
 Icon=input-mouse
 Terminal=false

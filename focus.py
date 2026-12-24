@@ -1,4 +1,5 @@
 """Session-only connection to the KWin scripting API."""
+from i18n import tr
 import json
 from pathlib import Path
 import dbus
@@ -33,10 +34,10 @@ class Focus(QObject):
         if not self.registered:
             self.qt = QDBusConnection.sessionBus()
             if not self.qt.registerService('org.g502.Control'):
-                raise RuntimeError('Не удалось подключить службу профилей.')
+                raise RuntimeError(tr('Не удалось подключить службу профилей.'))
             if not self.qt.registerObject('/Focus','org.g502.Focus',self,QDBusConnection.RegisterOption.ExportAllSlots):
                 self.qt.unregisterService('org.g502.Control')
-                raise RuntimeError('Не удалось создать приёмник событий KDE.')
+                raise RuntimeError(tr('Не удалось создать приёмник событий KDE.'))
             self.registered = True
         self.bus = dbus.SessionBus()
         self.api = dbus.Interface(self.bus.get_object('org.kde.KWin','/Scripting'),'org.kde.kwin.Scripting')
@@ -45,7 +46,7 @@ class Focus(QObject):
             self.api.unloadScript(plugin)
         number = self.api.loadScript(str(Path(__file__).with_name(name+'.js').resolve()),plugin,signature='ss')
         if number < 0:
-            raise RuntimeError('KWin не загрузил сценарий '+name)
+            raise RuntimeError(tr('KWin не загрузил сценарий ')+name)
         self.scripts.add(name)
         obj = self.bus.get_object('org.kde.KWin',f'/Scripting/Script{number}')
         dbus.Interface(obj,'org.kde.kwin.Script').run()

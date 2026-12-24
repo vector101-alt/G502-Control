@@ -1,3 +1,4 @@
+from i18n import tr
 from PyQt6.QtWidgets import (QPushButton, QLabel, QVBoxLayout, QMenu,
                              QTableWidget, QTableWidgetItem, QHeaderView, QSpinBox,
                              QAbstractItemView, QComboBox, QLineEdit, QCheckBox, QWidget)
@@ -15,9 +16,9 @@ class Editor(QWidget):
         self.spec = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0,0,0,0)
-        self.enabled = QCheckBox('Использовать')
+        self.enabled = QCheckBox(tr('Использовать'))
         self.name = QLineEdit()
-        self.name.setPlaceholderText('Название макроса')
+        self.name.setPlaceholderText(tr('Название макроса'))
         self.name.setMaxLength(40)
         self.mode = QComboBox()
         self.mode.addItems(MODES)
@@ -29,7 +30,7 @@ class Editor(QWidget):
         self.mode.currentIndexChanged.connect(self.mode_changed)
         self.phase.currentIndexChanged.connect(self.render)
         self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels(['Действие', 'Зажать, мс', 'Пауза, мс'])
+        self.table.setHorizontalHeaderLabels([tr('Действие'), tr('Зажать, мс'), tr('Пауза, мс')])
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -49,21 +50,21 @@ class Editor(QWidget):
         for code in sorted(set(KEYS.values()),key=lambda k: label([k])):
             self.action.addItem(label([code]), [code])
         self.action.insertSeparator(self.action.count())
-        self.action.addItem('Клавиатура…',None)
+        self.action.addItem(tr('Клавиатура…'),None)
         self.action.activated.connect(self.choose_action)
         self.last_action = 0
-        self.keyboard_button = button('Клавиатура',self.keyboard)
+        self.keyboard_button = button(tr('Клавиатура'),self.keyboard)
         self.table.cellDoubleClicked.connect(lambda row,col:self.keyboard(row) if col==0 else None)
-        self.record_button = QPushButton('● Запись')
+        self.record_button = QPushButton(tr('● Запись'))
         self.record_menu = QMenu(self.record_button)
-        self.record_menu.addAction('Добавить в конец',lambda:self.record(False))
-        self.record_menu.addAction('Заменить шаги',lambda:self.record(True))
+        self.record_menu.addAction(tr('Добавить в конец'),lambda:self.record(False))
+        self.record_menu.addAction(tr('Заменить шаги'),lambda:self.record(True))
         self.record_menu.setStyleSheet('QMenu::item {padding:9px 18px} QMenu::item:selected {background:#214862} QMenu::item:disabled {color:#738196}')
         self.record_button.setAutoDefault(False)
         self.record_button.setMenu(self.record_menu)
-        line(layout, self.action, button('+ Шаг', self.add), self.keyboard_button, self.record_button,
+        line(layout, self.action, button(tr('+ Шаг'), self.add), self.keyboard_button, self.record_button,
              None, button('↑',lambda:self.move(-1)), button('↓',lambda:self.move(1)),
-             button('Удалить', self.remove))
+             button(tr('Удалить'), self.remove))
         self.info = QLabel(objectName='hint')
         layout.addWidget(self.info)
 
@@ -91,10 +92,10 @@ class Editor(QWidget):
     def summary(self):
         steps = self.steps()
         total = sum(d+g for _,d,g in steps)
-        text = f'Шагов {len(steps)}   ·   Цикл {total} мс'
+        text = tr('Шагов {0}   ·   Цикл {1} мс', len(steps), total)
         if len(steps)==1 and steps[0][0][-1] in MOUSE and self.spec['mode'] in (1,2):
-            text += f'   ·   ≈ {1000/total:.1f} кликов/с'
-        self.info.setText(text if steps else 'Добавьте шаг или запишите действия.')
+            text += tr('   ·   ≈ {0:.1f} кликов/с', 1000 / total)
+        self.info.setText(text if steps else tr('Добавьте шаг или запишите действия.'))
 
     def steps(self):
         return self.spec['steps'][self.phase.currentIndex()]
@@ -103,9 +104,9 @@ class Editor(QWidget):
         if self.spec is None:
             return
         self.phase.setVisible(self.spec['mode']==3)
-        dest = 'фазы «'+self.phase.currentText()+'»' if self.spec['mode']==3 else 'макроса'
-        self.record_menu.actions()[0].setText(('Добавить в конец ' if self.steps() else 'Записать шаги ')+dest)
-        self.record_menu.actions()[1].setText('Заменить шаги '+dest)
+        dest = tr('фазы «{0}»', self.phase.currentText()) if self.spec['mode']==3 else tr('макроса')
+        self.record_menu.actions()[0].setText((tr('Добавить в конец ') if self.steps() else tr('Записать шаги '))+dest)
+        self.record_menu.actions()[1].setText(tr('Заменить шаги ')+dest)
         self.record_menu.actions()[1].setEnabled(bool(self.steps()))
         self.table.setRowCount(0)
         for i, step in enumerate(self.steps()):
@@ -158,9 +159,9 @@ class Editor(QWidget):
 
     def record(self,replace=False):
         dialog = Recorder(self)
-        target = self.phase.currentText() if self.spec['mode']==3 else self.name.text() or 'Текущий макрос'
-        dialog.setWindowTitle(('Замена шагов' if replace else 'Добавление в конец')+' · '+target)
-        dialog.finish.setText('Заменить шаги' if replace else 'Добавить в конец')
+        target = self.phase.currentText() if self.spec['mode']==3 else self.name.text() or tr('Текущий макрос')
+        dialog.setWindowTitle((tr('Замена шагов') if replace else tr('Добавление в конец'))+' · '+target)
+        dialog.finish.setText(tr('Заменить шаги') if replace else tr('Добавить в конец'))
         if dialog.exec() and dialog.steps:
             if replace:
                 self.steps().clear()

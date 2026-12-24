@@ -1,3 +1,4 @@
+from i18n import tr
 import os
 import unittest
 from tempfile import TemporaryDirectory
@@ -30,7 +31,7 @@ class TestLibrary(unittest.TestCase):
     def test_migration_and_reassignment(self):
         w=self.w
         uid=w.bindings[279]['macro_id']
-        self.assertEqual(w.library.items[uid]['name'],'Спам ЛКМ')
+        self.assertEqual(w.library.items[uid]['name'],tr('Спам ') + tr('ЛКМ'))
         w.assign_macro(None)
         self.assertFalse(w.bindings[279]['enabled'])
         second=w.library.store(binding(273))

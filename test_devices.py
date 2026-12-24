@@ -1,3 +1,4 @@
+from i18n import tr
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -57,11 +58,11 @@ class DeviceTests(unittest.TestCase):
         from devices import Mouse
         mouse = Mouse('event', True, battery=self.root)
         for status, value, expected, level, charging in [
-            ('Charging', '55', '55%  ·  Заряжается', 55, True),
-            ('Full', '100', '100%  ·  Заряжена', 100, False),
-            ('Not charging', '0', '0%  ·  Не заряжается', 0, False),
-            ('Unknown', '101', 'Заряд неизвестен', None, False),
-            ('Unknown', '', 'Заряд неизвестен', None, False),
+            ('Charging', '55', '55%  ·  ' + tr('Заряжается'), 55, True),
+            ('Full', '100', '100%  ·  ' + tr('Заряжена'), 100, False),
+            ('Not charging', '0', '0%  ·  ' + tr('Не заряжается'), 0, False),
+            ('Unknown', '101', tr('Заряд неизвестен'), None, False),
+            ('Unknown', '', tr('Заряд неизвестен'), None, False),
         ]:
             (self.root / 'capacity').write_text(value)
             (self.root / 'status').write_text(status)
@@ -69,6 +70,6 @@ class DeviceTests(unittest.TestCase):
         receiver = discover(self.root)
         (receiver.battery / 'capacity').write_text('20')
         (receiver.battery / 'status').write_text('Discharging')
-        self.assertEqual(battery_info(receiver), ('Нет подключения', None, False))
+        self.assertEqual(battery_info(receiver), (tr('Нет подключения'), None, False))
         (receiver.battery / 'online').write_text('1')
-        self.assertEqual(battery_info(receiver), ('LIGHTSPEED  ·  20%  ·  От батареи', 20, False))
+        self.assertEqual(battery_info(receiver), ('LIGHTSPEED  ·  20%  ·  ' + tr('От батареи'), 20, False))

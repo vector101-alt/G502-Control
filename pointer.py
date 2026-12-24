@@ -1,4 +1,5 @@
 """Use the physical pointer's KWin settings for macro playback."""
+from i18n import tr
 from pathlib import Path
 
 NAME = 'G502 Control Mouse'
@@ -12,7 +13,7 @@ def mirror(physical, virtual):
     src = physical.GetAll(INTERFACE)
     dst = virtual.GetAll(INTERFACE)
     if dst['name'] != NAME or 'G502 X' not in src['name']:
-        raise RuntimeError('Устройства ввода изменились. Включите макросы заново.')
+        raise RuntimeError(tr('Устройства ввода изменились. Включите макросы заново.'))
     profile = FLAT if src[FLAT] else ADAPTIVE
     if not dst[profile]:
         virtual.Set(INTERFACE, profile, True, signature='ssv')
@@ -20,7 +21,7 @@ def mirror(physical, virtual):
         virtual.Set(INTERFACE, SPEED, src[SPEED], signature='ssv')
     after = virtual.GetAll(INTERFACE)
     if after[SPEED] != src[SPEED] or not after[profile]:
-        raise RuntimeError('Не удалось синхронизировать скорость мыши в KDE.')
+        raise RuntimeError(tr('Не удалось синхронизировать скорость мыши в KDE.'))
     return float(after[SPEED]), bool(after[FLAT])
 
 
@@ -43,6 +44,6 @@ def sync_pointer(physical_path):
             except OSError:
                 continue
             return mirror(properties(Path(physical_path).name), properties(path.name))
-        raise RuntimeError('Виртуальная мышь не найдена.')
+        raise RuntimeError(tr('Виртуальная мышь не найдена.'))
     finally:
         bus.close()

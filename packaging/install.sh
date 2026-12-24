@@ -3,8 +3,30 @@
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")"
 pkg=g502-control-1.0.0-1-x86_64.pkg.tar.zst
+locale_name=${LC_ALL:-${LC_MESSAGES:-${LANG:-C}}}
+IFS=: read -ra preferences <<< "${LANGUAGE:-$locale_name}"
+as_user='Run ./install.sh as a regular user.'
+done_message='Installation complete. Quit any previous version from the tray, then run g502-control.'
+for tag in "${preferences[@]}"; do
+    code=${tag%%[_.@-]*}
+    case ${code,,} in
+        en) break ;;
+        ru)
+            as_user='Запустите ./install.sh от обычного пользователя.'
+            done_message='Установка завершена. Закройте старую версию через «Выход» в трее и запустите g502-control.'
+            break ;;
+        es)
+            as_user='Ejecute ./install.sh como usuario normal.'
+            done_message='Instalación finalizada. Cierre la versión anterior desde la bandeja y ejecute g502-control.'
+            break ;;
+        zh)
+            as_user='请以普通用户身份运行 ./install.sh。'
+            done_message='安装完成。请从系统托盘退出旧版本，然后运行 g502-control。'
+            break ;;
+    esac
+done
 if (( EUID == 0 )); then
-    echo 'Запустите ./install.sh от обычного пользователя.' >&2
+    echo "$as_user" >&2
     exit 1
 fi
 grep -F "  $pkg" SHA256SUMS | sha256sum --check -
@@ -30,4 +52,4 @@ migrate() {
 }
 migrate "$data/applications/g502-control.desktop" menu
 migrate "$config/autostart/g502-control.desktop" autostart
-echo 'Установка завершена. Закройте старую версию через «Выход» в трее и запустите g502-control.'
+echo "$done_message"

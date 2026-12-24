@@ -1,4 +1,5 @@
 """Per-application settings. Flash writes are restricted to explicit setup."""
+from i18n import tr
 from time import sleep
 
 from onboard import backup_sectors, checked, seal, raw_path, Hidpp
@@ -27,7 +28,7 @@ def plan(p, intervals):
         offset = 4*(n-1)
         sector = n.to_bytes(2)
         if directory[offset:offset+2]!=sector:
-            raise ValueError('Неизвестный каталог профилей мыши.')
+            raise ValueError(tr('Неизвестный каталог профилей мыши.'))
         if n==base:
             continue
         data = p.read(sector)
@@ -41,7 +42,7 @@ def plan(p, intervals):
             if rom==data[:-2]:
                 free.append((offset,sector,data))
     if len(free)<len(pending):
-        raise ValueError('Не хватает свободных заводских профилей. Выберите общую частоту.')
+        raise ValueError(tr('Не хватает свободных заводских профилей. Выберите общую частоту.'))
     writes=[]
     for interval,(offset,sector,data) in zip(sorted(pending),free):
         updated[offset+2]=1
@@ -58,7 +59,7 @@ def provision(p,writes):
     backup_sectors(p, writes, 'rates')
     for sector,before,after in writes:
         if p.call(4)[:2]!=p.sector or p.read()!=p.data or p.read(sector)!=before:
-            raise ValueError('Профиль изменился. Остановлена настройка частоты.')
+            raise ValueError(tr('Профиль изменился. Остановлена настройка частоты.'))
         p.write_verified(sector,after)
 
 
@@ -74,15 +75,15 @@ class GameSensor:
         intervals = set()
         for dpi,interval in options.values():
             if dpi and (not d.limits.low<=dpi<=d.limits.high or (dpi-d.limits.low)%d.limits.step):
-                raise ValueError('Выберите DPI от 100 до 25600 с шагом 50.')
+                raise ValueError(tr('Выберите DPI от 100 до 25600 с шагом 50.'))
             if interval:
                 if interval not in d.limits.intervals:
-                    raise ValueError('Частота недоступна на этой мыши.')
+                    raise ValueError(tr('Частота недоступна на этой мыши.'))
                 intervals.add(interval)
         self.slots,writes = plan(p,intervals)
         if writes:
             if not confirm([(int.from_bytes(s),1000//data[0]) for s,_,data in writes[:-1]]):
-                raise ValueError('Подготовка частоты отменена. Для запуска выберите общую частоту.')
+                raise ValueError(tr('Подготовка частоты отменена. Для запуска выберите общую частоту.'))
             provision(p,writes)
         self.feature_ids = (p.feature,d.dpi.feature,d.rate.feature)
         self.last = self.base
@@ -92,17 +93,17 @@ class GameSensor:
         target = self.slots[rate] if rate else self.origin
         wanted = (dpi or self.base[0],rate or self.base[1])
         if self.path is None or self.path!=raw_path():
-            raise RuntimeError('Подключение мыши изменилось')
+            raise RuntimeError(tr('Подключение мыши изменилось'))
         with open(self.path,'r+b',buffering=0) as stream:
             onboard,sensor,freq = [Hidpp(stream) for _ in range(3)]
             onboard.feature,sensor.feature,freq.feature = self.feature_ids
             sector=onboard.call(4)[:2]
             if sector not in self.slots.values():
-                raise RuntimeError('Встроенный профиль переключён вручную')
+                raise RuntimeError(tr('Встроенный профиль переключён вручную'))
             if sector!=target:
                 onboard.call(3,target)
                 if onboard.call(4)[:2]!=target:
-                    raise RuntimeError('Мышь не переключила профиль')
+                    raise RuntimeError(tr('Мышь не переключила профиль'))
                 if onboard.call(11)[0]!=self.index:
                     onboard.call(12,bytes([self.index]))
             self.current = target
@@ -114,4 +115,4 @@ class GameSensor:
                     self.last=actual
                     return actual
                 sleep(.04)
-            raise RuntimeError('Мышь не подтвердила DPI или частоту')
+            raise RuntimeError(tr('Мышь не подтвердила DPI или частоту'))

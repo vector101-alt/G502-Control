@@ -1,4 +1,5 @@
 """KDE session integration for G502 Control."""
+from i18n import tr
 import os
 from pathlib import Path
 from time import monotonic
@@ -127,17 +128,17 @@ class Session(QObject):
         if not self.wanted:
             return
         if not device:
-            self.waiting('Ожидание подключения G502 X')
+            self.waiting(tr('Ожидание подключения G502 X'))
             return
         if monotonic()<self.next_try:
             return
         if not os.access(device[0], os.R_OK) or not os.access('/dev/uinput',os.W_OK):
-            self.waiting('Ожидание доступа к устройству ввода')
+            self.waiting(tr('Ожидание доступа к устройству ввода'))
             return
         if w.special_buttons():
             raw = raw_path()
             if not raw or not os.access(raw,os.R_OK | os.W_OK):
-                self.waiting('Ожидание доступа к G502 X через USB или LIGHTSPEED')
+                self.waiting(tr('Ожидание доступа к G502 X через USB или LIGHTSPEED'))
                 return
         self.next_try = monotonic()+self.delay
         self.delay = min(30,self.delay*2)

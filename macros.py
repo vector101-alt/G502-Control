@@ -1,8 +1,9 @@
 """Nonblocking playback. Each trigger owns its own timeline."""
+from i18n import tr
 from evdev import ecodes as E
 
-MODES = ['Один раз', 'Пока удерживаю', 'До повторного нажатия', 'По фазам']
-STAGES = ['Нажатие', 'Удержание', 'Отпускание']
+MODES = [tr('Один раз'), tr('Пока удерживаю'), tr('До повторного нажатия'), tr('По фазам')]
+STAGES = [tr('Нажатие'), tr('Удержание'), tr('Отпускание')]
 
 
 def binding(target=272, delay=50, enabled=False):
@@ -63,7 +64,7 @@ class Playback:
 
     def event(self, ev, now):
         if ev.type == E.EV_SYN and ev.code == E.SYN_DROPPED:
-            raise RuntimeError('Потеря событий мыши. Включите макросы заново.')
+            raise RuntimeError(tr('Потеря событий мыши. Включите макросы заново.'))
         if ev.type != E.EV_KEY:
             if ev.type in (E.EV_REL, E.EV_SYN):
                 self.out.write_event(ev)

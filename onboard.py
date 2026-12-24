@@ -1,4 +1,5 @@
 """G502 X LS onboard profile format (HID++ 0x8100)."""
+from i18n import tr
 import os
 import select
 import time
@@ -10,7 +11,7 @@ from devices import raw_path
 
 # Physical slots in the G502 X profile, indexed from zero.
 SLOTS = {277: 4, 278: 10, 279: 9}
-LABELS = {277: 'G6  ·  Прицел', 278: 'G7  ·  Верхняя DPI −', 279: 'G8  ·  Верхняя DPI +'}
+LABELS = {277: tr('G6  ·  Прицел'), 278: tr('G7  ·  Верхняя DPI −'), 279: tr('G8  ·  Верхняя DPI +')}
 BACKUPS = Path.home() / '.local/share/G502Control/backups'
 
 
@@ -20,7 +21,7 @@ def seal(body):
 
 def checked(data):
     if len(data) != 255 or crc_hqx(data[:-2], 65535) != int.from_bytes(data[-2:]):
-        raise RuntimeError('Не совпала контрольная сумма профиля')
+        raise RuntimeError(tr('Не совпала контрольная сумма профиля'))
     return data
 
 
@@ -44,10 +45,10 @@ def replace(data, code, action):
     checked(data)
     offset = 32 + SLOTS[code]*4
     if len(action) != 4:
-        raise ValueError('Неверное назначение')
+        raise ValueError(tr('Неверное назначение'))
     for pos in range(32, 96, 4):
         if pos != offset and data[pos:pos+4] == action == mapping(code):
-            raise RuntimeError('Этот код уже занят другой кнопкой')
+            raise RuntimeError(tr('Этот код уже занят другой кнопкой'))
     body = data[:offset] + action + data[offset+4:-2]
     return body + crc_hqx(body, 65535).to_bytes(2)
 
@@ -56,7 +57,7 @@ def replace(data, code, action):
 def profile():
     path = raw_path()
     if not path:
-        raise RuntimeError('Подключите G502 X через USB или LIGHTSPEED')
+        raise RuntimeError(tr('Подключите G502 X через USB или LIGHTSPEED'))
     with open(path, 'r+b', buffering=0) as stream:
         yield Profile(stream)
 
@@ -75,8 +76,8 @@ class Hidpp:
             if len(reply) == 20 and reply[2:4] == packet[2:4]:
                 return reply[4:]
             if reply[2:3] == b'\xff' and reply[3:5] == packet[2:4]:
-                raise RuntimeError(f'Ошибка HID++ {reply[5]}')
-        raise RuntimeError('Мышь не отвечает. Подвигайте её и повторите.')
+                raise RuntimeError(tr('Ошибка HID++ {0}', reply[5]))
+        raise RuntimeError(tr('Мышь не отвечает. Подвигайте её и повторите.'))
 
 
 PHYSICAL = {3: 275, 5: 276, **{slot: code for code, slot in SLOTS.items()}}
@@ -88,7 +89,7 @@ def button_reports(path):
         device = Hidpp(stream)
         device.feature = device.call(0, bytes.fromhex('8110'))[0]
         if not device.feature or device.call(0)[0] != 11:
-            raise RuntimeError('Мышь не поддерживает определение G-кнопок')
+            raise RuntimeError(tr('Мышь не поддерживает определение G-кнопок'))
         try:
             # Spy mode temporarily redirects the physical buttons to HID++.
             device.call(1)
@@ -108,17 +109,17 @@ class Profile(Hidpp):
         super().__init__(stream)
         self.feature = self.call(0, b'\x81\x00')[0]
         if not self.feature or self.call(0)[:9] != bytes.fromhex('01030105020b1000ff'):
-            raise RuntimeError('Неизвестный формат профиля')
+            raise RuntimeError(tr('Неизвестный формат профиля'))
         if self.call(2)[0] != 1:
-            raise RuntimeError('Включите встроенные профили мыши')
+            raise RuntimeError(tr('Включите встроенные профили мыши'))
         self.sector = self.call(4)[:2]
         if not 1 <= int.from_bytes(self.sector) <= 5:
-            raise RuntimeError('Профиль недоступен для записи')
+            raise RuntimeError(tr('Профиль недоступен для записи'))
         self.data = self.read()
         info = (Path('/sys/class/hidraw') / Path(stream.name).name / 'device/uevent').read_text()
         serial = next(s[9:] for s in info.splitlines() if s.startswith('HID_UNIQ='))
         if not serial or not serial.replace('-', '').isalnum():
-            raise RuntimeError('Не удалось определить мышь')
+            raise RuntimeError(tr('Не удалось определить мышь'))
         self.folder = BACKUPS / serial / self.sector.hex()
 
     def read(self,sector=None):
@@ -140,14 +141,14 @@ class Profile(Hidpp):
         current = self.data[pos:pos+4]
         if restore:
             if current != mapping(code) or not original.exists():
-                raise RuntimeError('Нет сохранённого назначения для этой кнопки')
+                raise RuntimeError(tr('Нет сохранённого назначения для этой кнопки'))
             action = checked(original.read_bytes())[pos:pos+4]
         else:
             action = mapping(code)
             if current == action:
                 return
             if original.exists() and checked(original.read_bytes())[pos:pos+4] != current:
-                raise RuntimeError('Назначение изменено в другой программе')
+                raise RuntimeError(tr('Назначение изменено в другой программе'))
         new = replace(self.data, code, action)
         if not original.exists():
             self.backup(original.name)
@@ -159,7 +160,7 @@ class Profile(Hidpp):
             return
         self.backup(f'{time.time_ns()}.bin')
         if self.call(4)[:2] != self.sector or self.read() != self.data:
-            raise RuntimeError('Профиль изменился. Повторите операцию.')
+            raise RuntimeError(tr('Профиль изменился. Повторите операцию.'))
         self.write_verified(self.sector,new)
         self.data = new
 
@@ -170,4 +171,4 @@ class Profile(Hidpp):
             self.call(7, new[i:i+16])
         self.call(8)
         if (self.read() if sector==self.sector else self.read(sector)) != new:
-            raise RuntimeError('Не удалось подтвердить запись профиля')
+            raise RuntimeError(tr('Не удалось подтвердить запись профиля'))

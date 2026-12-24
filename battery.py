@@ -1,18 +1,19 @@
 """Battery display for the active G502 connection."""
+from i18n import tr
 from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QColor, QPainter, QPixmap, QPolygonF
 
 
 def battery_info(mouse):
     if not mouse or (not mouse.wired and mouse.power('online') == '0'):
-        return 'Нет подключения', None, False
+        return tr('Нет подключения'), None, False
     connection = 'USB' if mouse.wired else 'LIGHTSPEED'
     status = mouse.power('status')
     state = {
-        'Charging': 'Заряжается',
-        'Full': 'Заряжена',
-        'Not charging': 'Не заряжается',
-        'Discharging': 'От батареи',
+        'Charging': tr('Заряжается'),
+        'Full': tr('Заряжена'),
+        'Not charging': tr('Не заряжается'),
+        'Discharging': tr('От батареи'),
     }.get(status)
     try:
         level = int(mouse.power('capacity'))
@@ -20,7 +21,7 @@ def battery_info(mouse):
             level = None
     except (TypeError, ValueError):
         level = None
-    value = f'{level}%' if level is not None else 'Заряд неизвестен'
+    value = f'{level}%' if level is not None else tr('Заряд неизвестен')
     parts = [connection, value]
     if state:
         parts.append(state)

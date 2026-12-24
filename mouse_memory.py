@@ -1,4 +1,5 @@
 """Five onboard G502 X profiles. Preserve assignments and unknown firmware fields."""
+from i18n import tr
 from dataclasses import dataclass, replace
 from time import sleep
 from pathlib import Path
@@ -20,7 +21,7 @@ def enabled_slots(directory):
     for i, sector in enumerate(SLOTS):
         entry = directory[4*i:4*i+4]
         if entry[:2] != sector or entry[2] not in (0, 1):
-            raise ValueError('Неизвестный формат списка профилей.')
+            raise ValueError(tr('Неизвестный формат списка профилей.'))
         if entry[2]:
             enabled.add(sector)
     return enabled
@@ -28,7 +29,7 @@ def enabled_slots(directory):
 
 def directory_for(directory, enabled):
     if not enabled or not enabled.issubset(SLOTS):
-        raise ValueError('Оставьте хотя бы один профиль включённым.')
+        raise ValueError(tr('Оставьте хотя бы один профиль включённым.'))
     data = bytearray(checked(directory)[:-2])
     for i, sector in enumerate(SLOTS):
         data[4*i+2] = int(sector in enabled)
@@ -46,16 +47,16 @@ class Memory:
     def read(cls, p):
         directory = p.read(DIRECTORY)
         if p.sector not in enabled_slots(directory):
-            raise ValueError('Текущий профиль отключён. Проверьте настройки мыши.')
+            raise ValueError(tr('Текущий профиль отключён. Проверьте настройки мыши.'))
         data = {s: p.data if s == p.sector else p.read(s) for s in SLOTS}
         if p.call(4)[:2] != p.sector:
-            raise ValueError('Профиль изменился. Нажмите «Обновить».')
+            raise ValueError(tr('Профиль изменился. Нажмите «Обновить».'))
         return cls(p.folder, p.sector, directory, data)
 
     def apply(self, p, limits, enabled, target, settings):
         final = directory_for(self.directory, enabled)
         if target not in enabled:
-            raise ValueError('Выберите включённый профиль для работы.')
+            raise ValueError(tr('Выберите включённый профиль для работы.'))
         changes = []
         for sector in SLOTS:
             old = self.data[sector]
@@ -63,7 +64,7 @@ class Memory:
             if new != old:
                 changes.append((sector, old, new))
         if p.folder != self.folder or Memory.read(p) != self:
-            raise ValueError('Настройки мыши изменились. Нажмите «Обновить».')
+            raise ValueError(tr('Настройки мыши изменились. Нажмите «Обновить».'))
         backups = changes.copy()
         if final != self.directory:
             backups.append((DIRECTORY, self.directory, final))
@@ -75,7 +76,7 @@ class Memory:
 
         def write(sector, before, after):
             if p.read(sector) != before or p.call(4)[:2] != current:
-                raise ValueError('Профиль изменился. Проверьте память кнопкой «Обновить».')
+                raise ValueError(tr('Профиль изменился. Проверьте память кнопкой «Обновить».'))
             p.write_verified(sector, after)
 
         for sector, before, after in changes:
@@ -87,15 +88,15 @@ class Memory:
                 write(DIRECTORY, directory, interim)
                 directory = interim
             if p.call(4)[:2] != current or p.read(DIRECTORY) != directory:
-                raise ValueError('Список профилей изменился. Нажмите «Обновить».')
+                raise ValueError(tr('Список профилей изменился. Нажмите «Обновить».'))
             p.call(3, target)
             if p.call(4)[:2] != target:
-                raise RuntimeError('Мышь не подтвердила переключение профиля.')
+                raise RuntimeError(tr('Мышь не подтвердила переключение профиля.'))
             current = target
         if directory != final:
             write(DIRECTORY, directory, final)
         if p.call(4)[:2] != target:
-            raise RuntimeError('Активный профиль изменился. Нажмите «Обновить».')
+            raise RuntimeError(tr('Активный профиль изменился. Нажмите «Обновить».'))
         if target != self.active or any(s == target for s, _, _ in changes):
             index = settings[target].default
             p.call(12, bytes([index]))
@@ -103,7 +104,7 @@ class Memory:
                 if p.call(11)[0] == index:
                     return
                 sleep(.06)
-            raise RuntimeError('Настройки записаны. Проверьте текущую ступень DPI.')
+            raise RuntimeError(tr('Настройки записаны. Проверьте текущую ступень DPI.'))
 
 
 def simple_dpi(settings, main, aim):
@@ -126,7 +127,7 @@ def simple_dpi(settings, main, aim):
 class MemoryDialog(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
-        self.setWindowTitle('G502 X • Профили мыши')
+        self.setWindowTitle(tr('G502 X • Профили мыши'))
         self.setStyleSheet('''
             QRadioButton::indicator {width:15px; height:15px; border-radius:9px;
                                      border:2px solid #53667c; background:#19222f}
@@ -139,9 +140,9 @@ class MemoryDialog(QDialog):
         layout.setContentsMargins(22, 18, 22, 18)
         layout.setSpacing(14)
         self.current = QLabel(objectName='accent')
-        line(layout, QLabel('Память мыши', objectName='title'), None, self.current)
-        layout.addWidget(QLabel('G9 переключает включённые профили. Отключение сохраняет их настройки.'))
-        self.advanced = button('Расширенные настройки', self.toggle_view)
+        line(layout, QLabel(tr('Память мыши'), objectName='title'), None, self.current)
+        layout.addWidget(QLabel(tr('G9 переключает включённые профили. Отключение сохраняет их настройки.')))
+        self.advanced = button(tr('Расширенные настройки'), self.toggle_view)
         self.advanced.setCheckable(True)
         line(layout, self.advanced, None)
         self.simple = {}
@@ -152,8 +153,8 @@ class MemoryDialog(QDialog):
         layout.addLayout(grid)
         self.active = QButtonGroup(self)
         self.rows = {}
-        for col, title in enumerate(['Профиль', 'Активный', 'Основной DPI', 'DPI прицела',
-                                     *[f'DPI {n}' for n in range(1, 6)], 'При старте', 'Прицел']):
+        for col, title in enumerate([tr('Профиль'), tr('Активный'), tr('Основной DPI'), tr('DPI прицела'),
+                                     *[f'DPI {n}' for n in range(1, 6)], tr('При старте'), tr('Прицел')]):
             label = QLabel(title, objectName='hint')
             grid.addWidget(label, 0, col)
             if col >= 2:
@@ -161,12 +162,12 @@ class MemoryDialog(QDialog):
         for i, sector in enumerate(SLOTS, 1):
             check = QCheckBox(f'№ {i}')
             radio = QRadioButton()
-            radio.setAccessibleName(f'Сделать профиль №{i} активным')
+            radio.setAccessibleName(tr('Сделать профиль №{0} активным', i))
             self.active.addButton(radio, i)
             check.toggled.connect(radio.setEnabled)
             pair = self.simple[sector] = (QSpinBox(), QSpinBox())
-            for field, role in zip(pair, ('Основной DPI', 'DPI прицела')):
-                field.setAccessibleName(f'Профиль №{i}, {role}')
+            for field, role in zip(pair, (tr('Основной DPI'), tr('DPI прицела'))):
+                field.setAccessibleName(tr('Профиль №{0}, {1}', i, role))
                 field.valueChanged.connect(self.update_hint)
             self.basic_fields.extend(pair)
             boxes = [QSpinBox() for _ in range(5)]
@@ -179,7 +180,7 @@ class MemoryDialog(QDialog):
             for col, widget in enumerate([check, radio, *pair, *boxes, default, shift]):
                 grid.addWidget(widget, i, col)
             for j, field in enumerate(boxes):
-                field.setAccessibleName(f'Профиль №{i}, ступень DPI {j+1}')
+                field.setAccessibleName(tr('Профиль №{0}, ступень DPI {1}', i, j + 1))
                 field.valueChanged.connect(lambda value, s=sector, n=j: self.update_level(s, n, value))
         for field in self.extra_fields:
             field.hide()
@@ -189,9 +190,9 @@ class MemoryDialog(QDialog):
         self.status = QLabel()
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
-        self.save = button('Применить', self.apply)
+        self.save = button(tr('Применить'), self.apply)
         self.save.setObjectName('start')
-        line(layout, button('Обновить', self.reload), None, button('Закрыть', self.reject), self.save)
+        line(layout, button(tr('Обновить'), self.reload), None, button(tr('Закрыть'), self.reject), self.save)
         self.load()
 
     def read_row(self, sector):
@@ -226,20 +227,20 @@ class MemoryDialog(QDialog):
             field.setVisible(not advanced)
         for field in self.extra_fields:
             field.setVisible(advanced)
-        self.advanced.setText('Основные настройки' if advanced else 'Расширенные настройки')
+        self.advanced.setText(tr('Основные настройки') if advanced else tr('Расширенные настройки'))
         self.update_hint()
         QTimer.singleShot(0, self.adjustSize)
 
     def update_hint(self):
-        hint = f'От {self.limits.low} до {self.limits.high} DPI с шагом {self.limits.step}. '
+        hint = tr('От {0} до {1} DPI с шагом {2}. ', self.limits.low, self.limits.high, self.limits.step)
         if self.advanced.isChecked():
-            hint += 'G7 и G8 переключают ступени при стандартном назначении.'
+            hint += tr('G7 и G8 переключают ступени при стандартном назначении.')
         else:
-            hint += 'Основной DPI включается при выборе профиля, прицел — при удержании G6.'
+            hint += tr('Основной DPI включается при выборе профиля, прицел — при удержании G6.')
             for sector, (main, aim) in self.simple.items():
                 old = self.read_row(sector)
                 if old.default == old.shift and main.value() != aim.value():
-                    hint += ' Для разделения значений будет использована ближайшая другая ступень. Проверьте её в расширенных настройках.'
+                    hint += tr(' Для разделения значений будет использована ближайшая другая ступень. Проверьте её в расширенных настройках.')
                     break
         self.hint.setText(hint)
 
@@ -254,7 +255,7 @@ class MemoryDialog(QDialog):
             dpi, _ = dev.live()
         lim = dev.limits
         enabled = enabled_slots(snapshot.directory)
-        self.current.setText(f'Сейчас №{int.from_bytes(snapshot.active)}  ·  {dpi} DPI')
+        self.current.setText(tr('Сейчас №{0}  ·  {1} DPI', int.from_bytes(snapshot.active), dpi))
         for s, (check, radio, boxes, default, shift) in self.rows.items():
             settings = decode(snapshot.data[s], 0)
             lim.validate(settings)
@@ -271,17 +272,17 @@ class MemoryDialog(QDialog):
         self.snapshot, self.limits = snapshot, lim
         self.sync_simple()
         self.update_hint()
-        self.status.setText('Перед записью приложение сохранит резервную копию изменяемых данных.')
+        self.status.setText(tr('Перед записью приложение сохранит резервную копию изменяемых данных.'))
         self.save.setEnabled(True)
 
     def observe(self, sector, index):
         if sector != self.snapshot.active:
-            self.current.setText(f'Сейчас №{int.from_bytes(sector)}')
-            self.status.setText('Профиль переключён. Нажмите «Обновить», чтобы перечитать память и сбросить правки.')
+            self.current.setText(tr('Сейчас №{0}', int.from_bytes(sector)))
+            self.status.setText(tr('Профиль переключён. Нажмите «Обновить», чтобы перечитать память и сбросить правки.'))
             self.save.setEnabled(False)
         elif index in range(5):
             dpi = decode(self.snapshot.data[sector], index).levels[index]
-            self.current.setText(f'Сейчас №{int.from_bytes(sector)}  ·  {dpi} DPI')
+            self.current.setText(tr('Сейчас №{0}  ·  {1} DPI', int.from_bytes(sector), dpi))
 
     def reload(self):
         self.save.setEnabled(False)
@@ -303,13 +304,13 @@ class MemoryDialog(QDialog):
         try:
             target = self.active.checkedId().to_bytes(2)
             if target not in enabled:
-                raise ValueError('Оставьте хотя бы один профиль включённым и выберите его в столбце «Активный».')
+                raise ValueError(tr('Оставьте хотя бы один профиль включённым и выберите его в столбце «Активный».'))
             for value in settings.values():
                 self.limits.validate(value)
             self.save.setEnabled(False)
             with profile() as p:
                 self.snapshot.apply(p, self.limits, enabled, target, settings)
             self.load()
-            self.status.setText('Настройки подтверждены мышью.')
+            self.status.setText(tr('Настройки подтверждены мышью.'))
         except Exception as exc:
             self.status.setText(str(exc))

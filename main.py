@@ -1,7 +1,8 @@
+from i18n import tr, install_qt_translations
 import json
 import signal
 from focus import Focus
-from profiles import Profiles, ProfileDialog, BASE
+from profiles import Profiles, ProfileDialog, BASE, profile_label
 from library import Library, LibraryBar
 from editor import button
 from PyQt6.QtWidgets import QCheckBox, QMessageBox
@@ -74,7 +75,7 @@ class Panel(QWidget):
         self.battery = QLabel()
         self.power = QLabel()
         self.power.setStyleSheet('font-weight:600;')
-        self.memory = button('Память мыши', self.open_memory)
+        self.memory = button(tr('Память мыши'), self.open_memory)
         row(QLabel('G502 X', objectName='title'), self.memory, None, self.battery, self.power, self.sensor)
         self.sensor.profile_changed.connect(self.show_slot)
         header = layout
@@ -87,7 +88,7 @@ class Panel(QWidget):
         layout = QVBoxLayout()
         layout.setSpacing(10)
         columns.addLayout(layout, 7)
-        self.names = {275:'G4  ·  Назад', 276:'G5  ·  Вперёд', **LABELS}
+        self.names = {275:tr('G4  ·  Назад'), 276:tr('G5  ·  Вперёд'), **LABELS}
         self.code = 275 + self.settings.value('index',1,int)
         saved = self.settings.value('bindings')
         if saved:
@@ -103,30 +104,30 @@ class Panel(QWidget):
         self.profile_box = QComboBox()
         self.profile_box.setMinimumContentsLength(12)
         self.profile_box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.profile_box.activated.connect(lambda: self.pick(self.profile_box.currentText()))
-        self.add_profile = button('+ Профиль', lambda:self.edit_profile(False))
-        self.edit_btn = button('Изменить',lambda:self.edit_profile(True))
-        self.remove_btn = button('Удалить', self.remove_profile)
-        self.auto = QCheckBox('Автовыбор')
+        self.profile_box.activated.connect(lambda: self.pick(self.profile_box.currentData()))
+        self.add_profile = button(tr('+ Профиль'), lambda:self.edit_profile(False))
+        self.edit_btn = button(tr('Изменить'),lambda:self.edit_profile(True))
+        self.remove_btn = button(tr('Удалить'), self.remove_profile)
+        self.auto = QCheckBox(tr('Автовыбор'))
         self.auto.setChecked(self.settings.value('autoSelect',False,bool))
         self.auto.toggled.connect(self.toggle_auto)
-        self.auto.setToolTip('Для пользовательских профилей задаётся галочкой «Работа только в приложении». При автовыборе для остальных окон используется «Основной».')
+        self.auto.setToolTip(tr('Для пользовательских профилей задаётся галочкой «Работа только в приложении». При автовыборе для остальных окон используется «Основной».'))
         self.profile_controls = [self.profile_box,self.add_profile,self.edit_btn,self.remove_btn,self.auto]
-        row(QLabel('Профиль',objectName='accent'),*self.profile_controls)
+        row(QLabel(tr('Профиль'),objectName='accent'),*self.profile_controls)
         self.tabs = {}
         for code in self.names:
             tab = QPushButton()
             tab.setCheckable(True)
             tab.clicked.connect(lambda _, k=code:self.select(k))
             self.tabs[code] = tab
-        self.learn = QPushButton('Определить')
+        self.learn = QPushButton(tr('Определить'))
         self.learn.clicked.connect(lambda: self.begin(True))
-        row(QLabel('Назначения',objectName='accent'),None,*self.tabs.values(),self.learn)
+        row(QLabel(tr('Назначения'),objectName='accent'),None,*self.tabs.values(),self.learn)
         self.key = QComboBox()
         for code in range(275,288):
-            self.key.addItem(self.names.get(code,f'Кнопка {code}'),code)
+            self.key.addItem(self.names.get(code,tr('Кнопка {0}', code)),code)
         self.key.currentIndexChanged.connect(lambda: self.select(self.key.currentData()))
-        self.undo = QPushButton('Вернуть действие мыши')
+        self.undo = QPushButton(tr('Вернуть действие мыши'))
         self.undo.clicked.connect(self.undo_mapping)
         self.scope = QLabel(objectName='hint')
         row(self.key,None,self.scope,self.undo)
@@ -135,30 +136,30 @@ class Panel(QWidget):
         self.editor = Editor(self.edit_macro)
         self.editor.name.hide()
         self.editor.record_menu.addSeparator()
-        self.editor.record_menu.addAction('Записать новый макрос…',self.record_new)
+        self.editor.record_menu.addAction(tr('Записать новый макрос…'),self.record_new)
         layout.addWidget(self.editor,1)
         self.note = QLabel(objectName='hint')
         self.note.setWordWrap(True)
         row(self.note)
-        self.status = QLabel('Макросы выключены')
+        self.status = QLabel(tr('Макросы выключены'))
         self.status.setWordWrap(True)
         self.counter = QLabel()
         row(self.status, self.counter)
-        self.access = QPushButton('Разрешить доступ к G502 X')
+        self.access = QPushButton(tr('Разрешить доступ к G502 X'))
         self.access.clicked.connect(self.grant)
         row(self.access)
-        self.start = QPushButton('Включить макросы', objectName='start')
+        self.start = QPushButton(tr('Включить макросы'), objectName='start')
         self.start.setCheckable(True)
         self.start.clicked.connect(self.toggle)
         row(self.start)
         layout = header
-        self.hide_button = QPushButton('Свернуть в трей')
+        self.hide_button = QPushButton(tr('Свернуть в трей'))
         self.hide_button.clicked.connect(self.hide)
-        self.startup = QCheckBox('Автозапуск в трее')
+        self.startup = QCheckBox(tr('Автозапуск в трее'))
         self.startup.setChecked(autostart_path().exists())
         self.startup.toggled.connect(self.set_startup)
-        self.startup.setToolTip('При входе в KDE запустить приложение в трее и включить макросы')
-        row(self.startup, None, QLabel('●  Назначено',objectName='accent'), QLabel('●  Выполняется', objectName='active'),None,QLabel('Esc в окне — остановка', objectName='hint'), self.hide_button)
+        self.startup.setToolTip(tr('При входе в KDE запустить приложение в трее и включить макросы'))
+        row(self.startup, None, QLabel(tr('●  Назначено'),objectName='accent'), QLabel(tr('●  Выполняется'), objectName='active'),None,QLabel(tr('Esc в окне — остановка'), objectName='hint'), self.hide_button)
         self.escape = QShortcut(QKeySequence('Esc'), self)
         self.escape.activated.connect(self.stop)
         self.tray = QSystemTrayIcon(self.windowIcon(), self)
@@ -166,11 +167,11 @@ class Panel(QWidget):
         self.tray_power = self.menu.addAction('')
         self.tray_power.setEnabled(False)
         self.menu.addSeparator()
-        self.menu.addAction('Открыть G502 Control', self.restore)
-        self.tray_start = self.menu.addAction('Включить макросы',lambda:self.begin(False))
-        self.menu.addAction('Остановить', self.stop)
+        self.menu.addAction(tr('Открыть G502 Control'), self.restore)
+        self.tray_start = self.menu.addAction(tr('Включить макросы'),lambda:self.begin(False))
+        self.menu.addAction(tr('Остановить'), self.stop)
         self.menu.addSeparator()
-        self.menu.addAction('Выход', QApplication.quit)
+        self.menu.addAction(tr('Выход'), QApplication.quit)
         self.tray.setContextMenu(self.menu)
         self.tray.activated.connect(lambda reason: self.restore() if reason == QSystemTrayIcon.ActivationReason.Trigger else None)
         self.set_tray_status('G502 Control')
@@ -218,23 +219,24 @@ class Panel(QWidget):
         if name != BASE or not has_rules:
             self.auto.setChecked(bool(self.profiles.data[name]['apps']))
         self.profile_box.clear()
-        self.profile_box.addItems(self.profiles.data)
+        for key in self.profiles.data:
+            self.profile_box.addItem(profile_label(key), key)
         self.display(name)
         self.edit_btn.setEnabled(name != BASE)
         self.remove_btn.setEnabled(name != BASE)
 
     def display(self, name):
         self.displayed = name
-        self.profile_box.setCurrentText(name)
+        self.profile_box.setCurrentIndex(self.profile_box.findData(name))
         spec = self.profiles.data[name]
-        detail = ', '.join(spec['apps']) or ('По умолчанию' if name==BASE else 'Все приложения')
+        detail = ', '.join(spec['apps']) or (tr('По умолчанию') if name==BASE else tr('Все приложения'))
         if spec.get('dpi'):
             detail += f" · {spec['dpi']} DPI"
         if spec.get('interval'):
-            detail += f" · {1000//spec['interval']} Гц"
+            detail += tr(' · {0} Гц', 1000 // spec['interval'])
         self.profile_box.setToolTip(detail)
         self.bindings = spec['bindings']
-        self.set_tray_status('G502 Control • '+name)
+        self.set_tray_status('G502 Control • '+profile_label(name))
         self.select(self.code)
 
     def edit_profile(self, editing):
@@ -243,9 +245,9 @@ class Panel(QWidget):
             if dlg.exec():
                 self.pick(self.profiles.selected)
                 if self.profiles.data[self.displayed]['apps']:
-                    self.status.setText('Профиль работает только в указанных приложениях.')
+                    self.status.setText(tr('Профиль работает только в указанных приложениях.'))
                 else:
-                    self.status.setText('Профиль работает во всех окнах.')
+                    self.status.setText(tr('Профиль работает во всех окнах.'))
         finally:
             self.focus.unload('windows')
             self.focus.windows.disconnect(dlg.populate)
@@ -253,8 +255,8 @@ class Panel(QWidget):
 
     def remove_profile(self):
         name = self.profiles.selected
-        if name != BASE and QMessageBox.question(self,'Удаление профиля',
-                f'Удалить «{name}» со всеми его назначениями?') == QMessageBox.StandardButton.Yes:
+        if name != BASE and QMessageBox.question(self,tr('Удаление профиля'),
+                tr('Удалить «{0}» со всеми его назначениями?', name)) == QMessageBox.StandardButton.Yes:
             del self.profiles.data[name]
             self.pick(BASE)
 
@@ -269,11 +271,9 @@ class Panel(QWidget):
                 self.sensor_timer.start(100)
 
     def confirm_slots(self,slots):
-        details = ', '.join(f'№{n} для {rate} Гц' for n,rate in slots)
-        return QMessageBox.question(self,'Частота игровых профилей',
-            f'Занять свободные заводские ячейки {details}? В них будут сохранены копии '
-            'текущего профиля с другой частотой. Они останутся в памяти мыши и появятся '
-            'при переключении встроенных профилей. Исходные данные будут сохранены на компьютере.',
+        details = ', '.join(tr('№{0} для {1} Гц', n, rate) for n,rate in slots)
+        return QMessageBox.question(self,tr('Частота игровых профилей'),
+            tr('Занять свободные заводские ячейки {0}? В них будут сохранены копии текущего профиля с другой частотой. Они останутся в памяти мыши и появятся при переключении встроенных профилей. Исходные данные будут сохранены на компьютере.', details),
             QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No)==QMessageBox.StandardButton.Yes
 
@@ -284,15 +284,15 @@ class Panel(QWidget):
             dpi,interval = self.game_sensor.switch(self.displayed)
             self.sensor_error = ''
             self.show_slot(int.from_bytes(self.game_sensor.current))
-            self.set_tray_status(f'G502 Control • {self.displayed} • {dpi} DPI • {1000//interval} Гц')
+            self.set_tray_status(tr('G502 Control • {0} • {1} DPI • {2} Гц', profile_label(self.displayed), dpi, 1000 // interval))
             for item in self.sensor.slots:
                 item.setChecked(item.text()==str(dpi))
-            self.sensor.rate.setText(f'Частота · {1000//interval} Гц')
+            self.sensor.rate.setText(tr('Частота · {0} Гц', 1000 // interval))
         except Exception as exc:
             self.sensor_error = str(exc)
 
     def show_slot(self, number):
-        self.memory.setText(f'Память мыши · №{number}' if number else 'Память мыши')
+        self.memory.setText(tr('Память мыши · №{0}', number) if number else tr('Память мыши'))
 
     def open_memory(self):
         try:
@@ -300,7 +300,7 @@ class Panel(QWidget):
             dialog.exec()
             dialog.deleteLater()
         except Exception as exc:
-            QMessageBox.warning(self, 'Память мыши', str(exc))
+            QMessageBox.warning(self, tr('Память мыши'), str(exc))
         self.sensor.reload()
 
     def showEvent(self, event):
@@ -316,8 +316,8 @@ class Panel(QWidget):
     def record_new(self):
         from recorder import Recorder
         dialog = Recorder(self)
-        dialog.setWindowTitle('Запись нового макроса')
-        dialog.finish.setText('Далее · Название и режим')
+        dialog.setWindowTitle(tr('Запись нового макроса'))
+        dialog.finish.setText(tr('Далее · Название и режим'))
         if dialog.exec() and dialog.steps:
             self.library_bar.new(dialog.steps)
         dialog.deleteLater()
@@ -330,9 +330,9 @@ class Panel(QWidget):
         spec = self.bindings[self.code]
         self.library_bar.load(spec,self.key.currentText().split('  ·')[0])
         if len(self.library.users(spec.get('macro_id')))>1:
-            self.scope.setText('Правки создадут отдельную копию')
+            self.scope.setText(tr('Правки создадут отдельную копию'))
         else:
-            self.scope.setText('Правки сохраняются автоматически')
+            self.scope.setText(tr('Правки сохраняются автоматически'))
 
     def edit_macro(self):
         spec = self.bindings[self.code]
@@ -367,9 +367,8 @@ class Panel(QWidget):
         self.note.setVisible(bool(special))
         if special:
             buttons = ', '.join(f'G{k-271}' for k in special)
-            scope = 'всех связанных профилей' if self.auto.isChecked() else 'выбранного профиля'
-            self.note.setText(f'При запуске в памяти мыши настраиваются кнопки {scope} ({buttons}). '
-                              'Их прежние действия можно вернуть отдельно.')
+            scope = tr('всех связанных профилей') if self.auto.isChecked() else tr('выбранного профиля')
+            self.note.setText(tr('При запуске в памяти мыши настраиваются кнопки {0} ({1}). Их прежние действия можно вернуть отдельно.', scope, buttons))
 
     def undo_mapping(self):
         try:
@@ -377,7 +376,7 @@ class Panel(QWidget):
                 p.update(self.code,True)
             self.editor.enabled.setChecked(False)
             self.sensor.reload()
-            self.status.setText('Прежнее действие восстановлено')
+            self.status.setText(tr('Прежнее действие восстановлено'))
         except Exception as exc:
             self.status.setText(str(exc))
 
@@ -394,8 +393,8 @@ class Panel(QWidget):
         sensor_path = raw if raw and os.access(raw,os.R_OK | os.W_OK) else None
         self.sensor.setEnabled(bool(sensor_path and not self.game_sensor and not (self.worker and self.worker.detect)))
         self.memory.setEnabled(bool(sensor_path and not self.worker))
-        self.memory.setToolTip('Остановите макросы для настройки памяти.' if self.worker else
-                               'Встроенные профили мыши, переключение G9 и настройка DPI')
+        self.memory.setToolTip(tr('Остановите макросы для настройки памяти.') if self.worker else
+                               tr('Встроенные профили мыши, переключение G9 и настройка DPI'))
         if sensor_path != self.sensor_path:
             self.sensor_path = sensor_path
             if sensor_path and self.isVisible() and self.sensor.isEnabled():
@@ -460,16 +459,16 @@ class Panel(QWidget):
         if not detect:
             try:
                 if auto and len(self.variants)==1:
-                    raise ValueError('Добавьте приложение в профиль или снимите «Автовыбор».')
+                    raise ValueError(tr('Добавьте приложение в профиль или снимите «Автовыбор».'))
                 options = self.profiles.sensors(self.variants)
                 personalized = any(dpi or rate for dpi,rate in options.values())
                 if not any(self.variants.values()) and not personalized:
-                    raise ValueError('Выберите кнопку и включите «Использовать».')
+                    raise ValueError(tr('Выберите кнопку и включите «Использовать».'))
                 special = set()
                 for name, buttons in self.variants.items():
                     for k,v in buttons.items():
                         if not any(v['steps'][:3 if v['mode']==3 else 1]):
-                            raise ValueError(f'{name} • {self.key.itemText(k-275)} — добавьте действие')
+                            raise ValueError(tr('{0} • {1} — добавьте действие', profile_label(name), self.key.itemText(k - 275)))
                     special.update(buttons.keys() & LABELS.keys())
                 if auto:
                     self.focus.load('focus')
@@ -478,7 +477,7 @@ class Panel(QWidget):
                         for k in sorted(special):
                             offset = 32 + 4*SLOTS[k]
                             if automatic and p.data[offset:offset+4] != mapping(k):
-                                raise ValueError('Профиль мыши изменился. Включите макросы вручную.')
+                                raise ValueError(tr('Профиль мыши изменился. Включите макросы вручную.'))
                             p.update(k)
                         if personalized:
                             confirm = (lambda _:False) if automatic else self.confirm_slots
@@ -499,7 +498,7 @@ class Panel(QWidget):
             self.session.request(True)
         self.tray_start.setEnabled(False)
         self.memory.setEnabled(False)
-        self.set_tray_status('G502 Control • '+self.displayed)
+        self.set_tray_status('G502 Control • '+profile_label(self.displayed))
         self.worker = Worker(active,detect,list(self.variants.values()))
         if auto:
             self.display(BASE)
@@ -507,7 +506,7 @@ class Panel(QWidget):
             control.setEnabled(False)
         for control in (self.key, self.editor, self.library_bar, self.learn, self.undo, *self.tabs.values()):
             control.setEnabled(False)
-        self.start.setText('Отменить' if detect else 'Остановить макросы')
+        self.start.setText(tr('Отменить') if detect else tr('Остановить макросы'))
         self.start.setChecked(True)
         self.counter.clear()
         self.worker.start()
@@ -526,10 +525,10 @@ class Panel(QWidget):
         extra=''
         if self.game_sensor:
             dpi,interval=self.game_sensor.last
-            extra = '  ·  '+(self.sensor_error or f'{dpi} DPI · {1000//interval} Гц')
-        self.status.setText(w.status if w.detect else w.status+'  ·  '+self.displayed+extra)
+            extra = '  ·  '+(self.sensor_error or tr('{0} DPI · {1} Гц', dpi, 1000 // interval))
+        self.status.setText(w.status if w.detect else w.status+'  ·  '+profile_label(self.displayed)+extra)
         if w.repeat:
-            self.counter.setText(f'Назначений   {len(w.bindings)}     Кликов   {w.repeat.count}')
+            self.counter.setText(tr('Назначений   {0}     Кликов   {1}', len(w.bindings), w.repeat.count))
         if not w.is_alive():
             if w.result:
                 self.select(w.result)
@@ -540,7 +539,8 @@ class Panel(QWidget):
                 try:
                     self.game_sensor.switch()
                 except Exception as exc:
-                    self.status.setText(f'Не удалось вернуть параметры мыши. {exc}')
+                    self.restore_error = tr('Не удалось вернуть параметры мыши. {0}', exc)
+                    self.status.setText(self.restore_error)
                 self.game_sensor = None
                 self.sensor_error = ''
                 if self.isVisible():
@@ -555,16 +555,17 @@ class Panel(QWidget):
             for control in (self.key, self.editor, self.library_bar, *self.tabs.values()):
                 control.setEnabled(True)
             self.start.setChecked(False)
-            self.start.setText('Включить макросы')
+            self.start.setText(tr('Включить макросы'))
             self.refresh()
 
     def stop(self):
         if not self.worker or not self.worker.detect:
             self.session.request(False)
+        self.restore_error = ''
         self.pause_worker()
-        if not self.status.text().startswith('Не удалось вернуть'):
-            self.status.setText('Макросы выключены')
-        self.set_tray_status('G502 Control • Макросы выключены')
+        if not self.restore_error:
+            self.status.setText(tr('Макросы выключены'))
+        self.set_tray_status(tr('G502 Control • Макросы выключены'))
 
     def pause_worker(self):
         if self.worker:
@@ -575,6 +576,7 @@ class Panel(QWidget):
 
 if __name__ == '__main__':
     app = QApplication(sys.argv)
+    install_qt_translations(app)
     lock = QLockFile(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.RuntimeLocation) + '/g502-control.lock')
     if not lock.tryLock(0):
         if '--tray' not in sys.argv:
