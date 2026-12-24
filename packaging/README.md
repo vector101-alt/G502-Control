@@ -7,12 +7,12 @@ before running `g502-control`. Macros start automatically. Press Esc in the wind
 Restore G6–G8 assignments before uninstalling, as they can persist on the mouse.
 
 The installer and app use the system language, falling back to English.
-Use **Language** at the bottom of the main window and confirm the restart. Choose **System language** to follow the desktop again.
+Use **Language** at the bottom of the main window and confirm the restart.
 Supported codes are `en`, `ru`, `es` and `zh_CN`.
 
 ## Русский
 
-Установщик и приложение используют язык системы. Доступны русский, английский, испанский и упрощённый китайский. Если перевода нет, используется английский. Чтобы изменить язык, выберите его в списке «Язык» внизу окна и подтвердите перезапуск. Вариант «Язык системы» возвращает автоматический выбор.
+Установщик и приложение используют язык системы. Доступны русский, английский, испанский и упрощённый китайский. Если перевода нет, используется английский. Чтобы изменить язык, выберите его в списке «Язык» внизу окна и подтвердите перезапуск.
 
 Локальная сборка для Arch Linux и EndeavourOS на x86_64. Целевая среда — KDE Plasma 6, Wayland и Logitech G502 X LIGHTSPEED по кабелю USB или через приёмник LIGHTSPEED. Это независимое приложение.
 

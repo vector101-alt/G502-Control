@@ -2,7 +2,6 @@
 
 MESSAGES = {
     'Язык': {'en': 'Language', 'es': 'Idioma', 'zh': '语言'},
-    'Язык системы': {'en': 'System language', 'es': 'Idioma del sistema', 'zh': '系统语言'},
     'Перезапустить приложение для смены языка? Работающие макросы прервутся.': {
         'en': 'Restart the app to change language? Running macros will be interrupted.',
         'es': '¿Reiniciar la aplicación para cambiar el idioma? Se interrumpirán las macros en ejecución.',

@@ -1,4 +1,4 @@
-from i18n import LANGUAGE, LANGUAGES, language, preference, tr, install_qt_translations
+from i18n import LANGUAGE, LANGUAGES, preference, tr, install_qt_translations
 import json
 import signal
 from focus import Focus
@@ -161,10 +161,9 @@ class Panel(QWidget):
         self.startup.setToolTip(tr('При входе в KDE запустить приложение в трее и включить макросы'))
         self.restart_requested = False
         self.language_box = QComboBox()
-        self.language_box.addItem(tr('Язык системы'), 'system')
         for code, name in LANGUAGES.items():
             self.language_box.addItem(name, code)
-        self.language_box.setCurrentIndex(self.language_box.findData(preference(self.settings)))
+        self.language_box.setCurrentIndex(self.language_box.findData(LANGUAGE))
         self.language_box.activated.connect(self.change_language)
         language_label = QLabel(tr('Язык'))
         language_label.setBuddy(self.language_box)
@@ -201,19 +200,19 @@ class Panel(QWidget):
         choice = self.language_box.itemData(index)
         if choice == previous:
             return
-        restart = language(os.environ, choice) != LANGUAGE
+        restart = choice != LANGUAGE
         if restart:
             answer = QMessageBox.question(
                 self, tr('Язык'),
                 tr('Перезапустить приложение для смены языка? Работающие макросы прервутся.'))
             if answer != QMessageBox.StandardButton.Yes:
-                self.language_box.setCurrentIndex(self.language_box.findData(previous))
+                self.language_box.setCurrentIndex(self.language_box.findData(LANGUAGE))
                 return
         self.settings.setValue('language', choice)
         self.settings.sync()
         if self.settings.status() != QSettings.Status.NoError:
             self.settings.setValue('language', previous)
-            self.language_box.setCurrentIndex(self.language_box.findData(previous))
+            self.language_box.setCurrentIndex(self.language_box.findData(LANGUAGE))
             QMessageBox.warning(self, tr('Язык'), tr('Не удалось сохранить язык.'))
             return
         if restart:

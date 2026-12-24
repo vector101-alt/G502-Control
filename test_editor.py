@@ -32,14 +32,15 @@ class Editing(unittest.TestCase):
             w = Panel()
             self.addCleanup(w.close)
             box = w.language_box
-            self.assertEqual(box.currentData(), 'system')
-            self.assertEqual({box.itemData(i) for i in range(box.count())}, {'system', *LANGUAGES})
+            self.assertEqual(box.currentData(), LANGUAGE)
+            self.assertEqual(box.count(), 4)
+            self.assertEqual({box.itemData(i) for i in range(box.count())}, set(LANGUAGES))
             target = 'en' if LANGUAGE != 'en' else 'ru'
             with patch('main.QMessageBox.question') as ask, patch('main.QApplication.quit') as quit_app:
                 ask.return_value = QMessageBox.StandardButton.No
                 box.setCurrentIndex(box.findData(target))
                 box.activated.emit(box.currentIndex())
-                self.assertEqual(box.currentData(), 'system')
+                self.assertEqual(box.currentData(), LANGUAGE)
                 self.assertEqual(preference(settings), 'system')
                 quit_app.assert_not_called()
                 ask.return_value = QMessageBox.StandardButton.Yes

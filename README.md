@@ -17,8 +17,8 @@ on KDE Plasma 6 Wayland. Both USB and the LIGHTSPEED receiver are supported.
 
 The installer and app follow your desktop language preferences. English, Russian,
 Spanish and Simplified Chinese are available. Other locales fall back to English.
-Use **Language** at the bottom of the main window to select a language or return
-to **System language**. Confirm the restart to apply a change. The app remembers your choice.
+Use **Language** at the bottom of the main window to select a language.
+Confirm the restart to apply a change. The app remembers your choice.
 Saved profile and macro names are preserved.
 
 ## Build and install
@@ -50,7 +50,7 @@ G502 Control позволяет настроить Logitech G502 X LIGHTSPEED в
 
 Установщик и приложение выбирают язык системы. Доступны русский, английский, испанский и упрощённый китайский. Если подходящего перевода нет, используется английский.
 
-Внизу окна рядом с автозапуском выберите **Язык** и подтвердите перезапуск. Выбор сохраняется. Чтобы вернуть автоматический выбор, укажите **Язык системы**.
+Внизу окна рядом с автозапуском выберите **Язык** и подтвердите перезапуск. Выбор сохраняется.
 
 Выберите кнопку G4–G8 на схеме мыши, запишите макрос и настройте задержки.
 Для разных игр можно создать профили со своими назначениями, DPI и частотой опроса.
